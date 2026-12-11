@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}New order{% endblock %}
+{% block content %}
+<h1 class="page">New order</h1>
+<div class="sub">Pick the patient and tests. The app only inserts rows: the <b>trg_ot_price_lock</b> and <b>trg_ot_bill_add</b> triggers compute the bill.</div>
+
+<form method="post">
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card mb-3">
+      <div class="card-body row g-3">
+        <div class="col-md-7">
+          <label class="form-label">Patient</label>
+          <select name="patient_id" class="form-select" required>
+            <option value="">Select patient…</option>
+            {% for p in patients %}
+            <option value="{{ p.patient_id }}" {{ 'selected' if p.patient_id == selected_patient }}>{{ p.name }} · {{ p.phone }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Not registered? <a href="{{ url_for('patient_new') }}">Add a new patient</a>.</div>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label">Referring doctor</label>
+          <select name="doctor_id" class="form-select">
+            <option value="">Self / walk-in</option>
+            {% for d in doctors %}<option value="{{ d.doctor_id }}">{{ d.name }} ({{ d.specialization }})</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Tests</div>
+      <div class="card-body">
+        {% for cat, items in categories.items() %}
+        <div class="mb-3">
+          <div class="small text-uppercase fw-semibold text-muted mb-1">{{ cat }}</div>
+          <div class="row g-2">
+          {% for t in items %}
+            <div class="col-md-6">
+              <label class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2 w-100" style="cursor:pointer">
+                <input type="checkbox" class="form-check-input mt-0 test-cb" name="test_ids" value="{{ t.test_id }}" data-price="{{ t.price }}">
+                <span class="flex-grow-1">{{ t.name }} <span class="text-muted small">({{ t.code }})</span></span>
+                <span class="fw-semibold">{{ t.price|inr }}</span>
+              </label>
+            </div>
+          {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card position-sticky" style="top:20px">
+      <div class="card-header">Summary</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Tests selected</span><span id="count">0</span></div>
+        <div class="d-flex justify-content-between mb-3"><span class="text-muted">Estimated total</span><span id="est" class="fw-semibold">₹0.00</span></div>
+        <label class="form-label">Discount ₹</label>
+        <input name="discount" type="number" step="0.01" min="0" value="0" class="form-control mb-3">
+        <button class="btn btn-brand w-100 py-2"><i class="bi bi-check2"></i> Create order</button>
+        <div class="small text-muted mt-2">The final bill is calculated by MySQL triggers, not by this page. The discount must not exceed the total (CHECK constraint).</div>
+      </div>
+    </div>
+  </div>
+</div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  const cbs = document.querySelectorAll('.test-cb');
+  function recalc() {
+    let n = 0, sum = 0;
+    cbs.forEach(cb => { if (cb.checked) { n++; sum += parseFloat(cb.dataset.price); } });
+    document.getElementById('count').textContent = n;
+    document.getElementById('est').textContent = '₹' + sum.toLocaleString('en-IN', {minimumFractionDigits: 2});
+  }
+  cbs.forEach(cb => cb.addEventListener('change', recalc));
+</script>
+{% endblock %}

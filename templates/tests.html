@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Test catalog{% endblock %}
+{% block content %}
+<h1 class="page">Test catalog</h1>
+<div class="sub">The normal range drives the LOW / NORMAL / HIGH flag trigger. Price changes don't affect existing bills (price-lock trigger).</div>
+
+<div class="card mb-3">
+  <div class="table-responsive">
+  <table class="table">
+    <thead><tr><th>Code</th><th>Test</th><th>Category</th><th>Sample</th><th>Normal range</th><th>Price</th><th>Booked</th><th></th></tr></thead>
+    <tbody>
+    {% for t in rows %}
+      <tr>
+        <td><code>{{ t.code }}</code></td><td class="fw-semibold">{{ t.name }}</td><td>{{ t.category }}</td><td>{{ t.sample_type }}</td>
+        <td>{{ t.normal_min }} – {{ t.normal_max }} <span class="text-muted">{{ t.unit }}</span></td>
+        <td>{{ t.price|inr }}</td><td>{{ t.booked }}</td>
+        <td class="text-end text-nowrap">
+          <a href="{{ url_for('test_edit', tid=t.test_id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+          <form method="post" action="{{ url_for('test_delete', tid=t.test_id) }}" class="d-inline" onsubmit="return confirm('Delete {{ t.name }}?')">
+            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Add test</div>
+  <div class="card-body">
+    <form method="post" class="row g-2 align-items-end">
+      <div class="col-md-1"><label class="form-label">Code</label><input name="code" class="form-control" required></div>
+      <div class="col-md-3"><label class="form-label">Name</label><input name="name" class="form-control" required></div>
+      <div class="col-md-2"><label class="form-label">Category</label><input name="category" class="form-control" required></div>
+      <div class="col-md-1"><label class="form-label">Sample</label>
+        <select name="sample_type" class="form-select">{% for s in sample_types %}<option>{{ s }}</option>{% endfor %}</select></div>
+      <div class="col-md-1"><label class="form-label">Unit</label><input name="unit" class="form-control" required></div>
+      <div class="col-md-1"><label class="form-label">Min</label><input name="normal_min" type="number" step="0.01" class="form-control" required></div>
+      <div class="col-md-1"><label class="form-label">Max</label><input name="normal_max" type="number" step="0.01" class="form-control" required></div>
+      <div class="col-md-1"><label class="form-label">Price ₹</label><input name="price" type="number" step="0.01" class="form-control" required></div>
+      <div class="col-md-1"><button class="btn btn-brand w-100">Add</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

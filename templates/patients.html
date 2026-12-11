@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Patients{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start">
+  <div><h1 class="page">Patients</h1><div class="sub">{{ rows|length }} patient{{ '' if rows|length == 1 else 's' }}{% if q %} matching "{{ q }}"{% endif %}</div></div>
+  <a href="{{ url_for('patient_new') }}" class="btn btn-brand"><i class="bi bi-person-plus"></i> Add patient</a>
+</div>
+
+<form class="mb-3" method="get">
+  <div class="input-group" style="max-width:420px">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input name="q" value="{{ q }}" class="form-control" placeholder="Search by name or phone">
+    {% if q %}<a href="{{ url_for('patients') }}" class="btn btn-outline-secondary">Clear</a>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-hover">
+    <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Age</th><th>Phone</th><th>Address</th><th>Orders</th><th></th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      <tr>
+        <td>{{ p.patient_id }}</td>
+        <td><a href="{{ url_for('patient_detail', pid=p.patient_id) }}" class="fw-semibold text-decoration-none">{{ p.name }}</a></td>
+        <td>{{ p.gender }}</td><td>{{ p.age }}</td><td>{{ p.phone }}</td>
+        <td class="text-muted">{{ p.address or '' }}</td><td>{{ p.orders }}</td>
+        <td class="text-end"><a href="{{ url_for('order_new', patient_id=p.patient_id) }}" class="btn btn-sm btn-outline-secondary">New order</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="text-center text-muted py-4">No patients found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Report #{{ h.order_id }}{% endblock %}
+{% block head %}
+<style>
+  .report { background:#fff; max-width:820px; border:1px solid var(--line); border-radius:12px; padding:36px 40px; }
+  .report .lab { border-bottom:3px solid var(--brand); padding-bottom:14px; margin-bottom:18px; }
+  .report .lab h2 { font-weight:700; margin:0; color:var(--brand); letter-spacing:-.02em; }
+  .report .meta td { padding:3px 12px 3px 0; font-size:.9rem; }
+  .report .meta td:nth-child(odd) { color:var(--muted); }
+  .report table.res th { background:#f1f5f9; }
+  .report tr.abn td { font-weight:600; }
+  .report .sig { margin-top:56px; display:flex; justify-content:space-between; font-size:.85rem; color:var(--muted); }
+  @media print { .report { border:none; padding:0; max-width:none; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="no-print d-flex gap-2 mb-3">
+  <a href="{{ url_for('order_detail', oid=h.order_id) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back to order</a>
+  <button onclick="window.print()" class="btn btn-brand"><i class="bi bi-printer"></i> Print / Save PDF</button>
+  <span class="db-note ms-2"><i class="bi bi-database"></i> SELECT * FROM v_patient_report WHERE order_id = {{ h.order_id }}</span>
+</div>
+
+<div class="report">
+  <div class="lab d-flex justify-content-between align-items-end">
+    <div><h2>PathoLab Diagnostics</h2><div class="text-muted small">Pathology &amp; Diagnostic Services · Indore</div></div>
+    <div class="text-end small"><div class="fw-semibold">LAB REPORT</div><div>Order #{{ h.order_id }}</div></div>
+  </div>
+  <table class="meta mb-3">
+    <tr><td>Patient</td><td class="fw-semibold">{{ h.patient_name }}</td><td>Order date</td><td>{{ h.order_date.strftime('%d %b %Y, %I:%M %p') }}</td></tr>
+    <tr><td>Age / Sex</td><td>{{ h.age }} yrs / {{ {'M':'Male','F':'Female','O':'Other'}[h.gender] }}</td><td>Referred by</td><td>{{ h.doctor_name }}</td></tr>
+    <tr><td>Phone</td><td>{{ h.phone }}</td><td>Status</td><td><span class="badge badge-{{ h.order_status }}">{{ h.order_status }}</span></td></tr>
+  </table>
+
+  <table class="table res">
+    <thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Normal range</th><th>Flag</th></tr></thead>
+    <tbody>
+    {% set ns = namespace(cat='') %}
+    {% for r in rows %}
+      {% if r.category != ns.cat %}{% set ns.cat = r.category %}
+      <tr><td colspan="5" class="small text-uppercase fw-semibold text-muted pt-3">{{ r.category }}</td></tr>{% endif %}
+      <tr class="{{ 'abn' if r.flag in ('LOW','HIGH') }}">
+        <td>{{ r.test_name }} <span class="text-muted small">({{ r.sample_type }})</span></td>
+        <td>{{ r.result_value if r.result_value is not none else 'Pending' }}</td>
+        <td>{{ r.unit }}</td><td>{{ r.normal_range }}</td>
+        <td>{% if r.flag %}<span class="badge badge-{{ r.flag }}">{{ r.flag }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="small text-muted mt-2">Bill: {{ s.net_amount|inr }} · Paid: {{ s.paid|inr }} · Due: {{ s.due|inr }} ({{ s.payment_state }})</div>
+  <div class="sig"><div>Lab Technician</div><div>Pathologist</div></div>
+  <div class="small text-muted text-center mt-4">*** End of report ***</div>
+</div>
+{% endblock %}

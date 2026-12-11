@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start">
+  <div><h1 class="page">Orders</h1><div class="sub">{{ rows|length }} order{{ '' if rows|length == 1 else 's' }} · from view <code>v_order_summary</code></div></div>
+  <a href="{{ url_for('order_new') }}" class="btn btn-brand"><i class="bi bi-plus-lg"></i> New order</a>
+</div>
+
+<form class="d-flex gap-2 mb-3" method="get">
+  <select name="status" class="form-select" style="max-width:200px" onchange="this.form.submit()">
+    <option value="">All statuses</option>
+    {% for s in ['PENDING','COMPLETED'] %}<option {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}
+  </select>
+  <select name="pay" class="form-select" style="max-width:200px" onchange="this.form.submit()">
+    <option value="">All payments</option>
+    {% for s in ['PAID','PARTIAL','UNPAID'] %}<option {{ 'selected' if s == pay }}>{{ s }}</option>{% endfor %}
+  </select>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-hover">
+    <thead><tr><th>Order</th><th>Date</th><th>Patient</th><th>Doctor</th><th>Tests</th><th>Total</th><th>Disc.</th><th>Net</th><th>Paid</th><th>Due</th><th>Status</th><th>Payment</th></tr></thead>
+    <tbody>
+    {% for o in rows %}
+      <tr onclick="location.href='{{ url_for('order_detail', oid=o.order_id) }}'" style="cursor:pointer">
+        <td class="fw-semibold">#{{ o.order_id }}</td>
+        <td class="text-nowrap">{{ o.order_date.strftime('%d %b, %I:%M %p') }}</td>
+        <td>{{ o.patient_name }}</td><td class="text-muted">{{ o.doctor_name }}</td><td>{{ o.test_count }}</td>
+        <td>{{ o.total_amount|inr }}</td><td>{{ o.discount|inr }}</td><td class="fw-semibold">{{ o.net_amount|inr }}</td>
+        <td>{{ o.paid|inr }}</td><td>{{ o.due|inr }}</td>
+        <td><span class="badge badge-{{ o.status }}">{{ o.status }}</span></td>
+        <td><span class="badge badge-{{ o.payment_state }}">{{ o.payment_state }}</span></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="12" class="text-center text-muted py-4">No orders match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

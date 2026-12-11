@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ o.order_id }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start">
+  <div>
+    <h1 class="page">Order #{{ o.order_id }}
+      <span class="badge badge-{{ o.status }} align-middle">{{ o.status }}</span>
+      <span class="badge badge-{{ o.payment_state }} align-middle">{{ o.payment_state }}</span></h1>
+    <div class="sub"><a href="{{ url_for('patient_detail', pid=o.patient_id) }}">{{ o.patient_name }}</a> · {{ o.phone }} · Ref: {{ o.doctor_name }} · {{ o.order_date.strftime('%d %b %Y, %I:%M %p') }}</div>
+  </div>
+  <a href="{{ url_for('order_report', oid=o.order_id) }}" class="btn btn-brand"><i class="bi bi-printer"></i> Report</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Enter results <span class="db-note"><i class="bi bi-lightning-charge"></i> trg_ot_flag · trg_ot_autocomplete</span>
+      </div>
+      <form method="post" action="{{ url_for('order_results', oid=o.order_id) }}">
+      <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>Test</th><th>Normal range</th><th style="width:170px">Result</th><th>Flag</th><th>Billed price</th></tr></thead>
+        <tbody>
+        {% for i in items %}
+          <tr>
+            <td><span class="fw-semibold">{{ i.name }}</span> <span class="text-muted small">{{ i.code }}</span></td>
+            <td>{{ i.normal_min }} – {{ i.normal_max }} <span class="text-muted">{{ i.unit }}</span></td>
+            <td><div class="input-group input-group-sm">
+              <input name="result_{{ i.order_test_id }}" type="number" step="0.01" class="form-control" value="{{ i.result_value if i.result_value is not none else '' }}" placeholder="pending">
+              <span class="input-group-text">{{ i.unit }}</span></div></td>
+            <td>{% if i.flag %}<span class="badge badge-{{ i.flag }}">{{ i.flag }}</span>{% else %}<span class="text-muted small">-</span>{% endif %}</td>
+            <td>{{ i.price|inr }}{% if i.price != i.current_price %}<div class="small text-muted">now {{ i.current_price|inr }}</div>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <div class="card-body border-top"><button class="btn btn-brand"><i class="bi bi-save"></i> Save results</button>
+        <span class="small text-muted ms-2">Leave a box empty to keep that test pending.</span></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card mb-3">
+      <div class="card-header">Bill</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between"><span class="text-muted">Total ({{ o.test_count }} tests)</span><span>{{ o.total_amount|inr }}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Discount</span><span>− {{ o.discount|inr }}</span></div>
+        <hr class="my-2">
+        <div class="d-flex justify-content-between fw-semibold"><span>Net amount</span><span>{{ o.net_amount|inr }}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Paid</span><span>{{ o.paid|inr }}</span></div>
+        <div class="d-flex justify-content-between fs-5 fw-bold mt-1"><span>Due</span><span>{{ due|inr }}</span></div>
+        <div class="small text-muted mt-1">Due from <code>fn_order_due({{ o.order_id }})</code></div>
+        <form method="post" action="{{ url_for('order_discount', oid=o.order_id) }}" class="input-group input-group-sm mt-3">
+          <span class="input-group-text">Discount ₹</span>
+          <input name="discount" type="number" step="0.01" min="0" class="form-control" value="{{ o.discount }}">
+          <button class="btn btn-outline-secondary">Update</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Payments <span class="db-note"><i class="bi bi-shield-check"></i> trg_pay_no_overpay</span>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for p in payments %}
+        <li class="list-group-item d-flex justify-content-between"><span>{{ p.paid_at.strftime('%d %b, %I:%M %p') }} · {{ p.mode }}</span><span class="fw-semibold">{{ p.amount|inr }}</span></li>
+        {% else %}
+        <li class="list-group-item text-muted small">No payments yet.</li>
+        {% endfor %}
+      </ul>
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('order_pay', oid=o.order_id) }}" class="row g-2">
+          <div class="col-6"><input name="amount" type="number" step="0.01" class="form-control" placeholder="Amount" value="{{ due if due > 0 else '' }}" required></div>
+          <div class="col-6"><select name="mode" class="form-select">{% for m in ['CASH','UPI','CARD'] %}<option>{{ m }}</option>{% endfor %}</select></div>
+          <div class="col-12"><button class="btn btn-brand w-100">Record payment</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

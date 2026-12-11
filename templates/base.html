@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PathoLab{% endblock %} · PathoLab</title>
+  <!-- Bootstrap is bundled in static/vendor so the app works offline (no internet needed at demo) -->
+  <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <style>
+    :root { --brand:#0f766e; --brand-soft:#ccfbf1; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f6f8fa; }
+    body { font-family: "Segoe UI", Inter, system-ui, -apple-system, Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+    .sidebar { width: 232px; min-height: 100vh; background: #0b1f1d; position: fixed; top:0; left:0; padding: 22px 14px; }
+    .sidebar .brand { color:#fff; font-weight:700; font-size:1.25rem; padding: 0 10px 18px; letter-spacing:-.02em; }
+    .sidebar .brand span { color:#5eead4; }
+    .sidebar .brand small { display:block; color:#7dd3c7; font-weight:500; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; }
+    .sidebar a { display:flex; gap:10px; align-items:center; color:#b6d7d2; text-decoration:none; padding:9px 12px; border-radius:8px; font-size:.93rem; margin-bottom:2px; }
+    .sidebar a:hover { background:#123532; color:#fff; }
+    .sidebar a.active { background: var(--brand); color:#fff; }
+    .sidebar .cta { background:#5eead4; color:#0b1f1d; font-weight:600; margin: 14px 0; justify-content:center; }
+    .sidebar .cta:hover { background:#99f6e4; color:#0b1f1d; }
+    main { margin-left: 232px; padding: 28px 34px 60px; }
+    h1.page { font-size:1.55rem; font-weight:700; letter-spacing:-.02em; margin-bottom:2px; }
+    .sub { color: var(--muted); margin-bottom: 22px; }
+    .card { border:1px solid var(--line); border-radius:12px; box-shadow:none; }
+    .card-header { background:#fff; border-bottom:1px solid var(--line); font-weight:600; border-radius:12px 12px 0 0 !important; }
+    .table { margin-bottom:0; }
+    .table th { font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; background:#f8fafc; }
+    .table td { vertical-align: middle; }
+    .stat { padding:18px 20px; }
+    .stat .label { color:var(--muted); font-size:.8rem; font-weight:500; }
+    .stat .value { font-size:1.6rem; font-weight:700; letter-spacing:-.02em; }
+    .btn-brand { background:var(--brand); color:#fff; border:none; }
+    .btn-brand:hover { background:#115e59; color:#fff; }
+    .badge-PENDING { background:#fef3c7; color:#92400e; }
+    .badge-COMPLETED { background:#dcfce7; color:#166534; }
+    .badge-PAID { background:#dcfce7; color:#166534; }
+    .badge-PARTIAL { background:#fef3c7; color:#92400e; }
+    .badge-UNPAID { background:#fee2e2; color:#991b1b; }
+    .badge-HIGH { background:#fee2e2; color:#b91c1c; }
+    .badge-LOW { background:#dbeafe; color:#1d4ed8; }
+    .badge-NORMAL { background:#dcfce7; color:#166534; }
+    .badge { font-weight:600; font-size:.72rem; padding:.38em .6em; }
+    .db-note { font-size:.78rem; color:#0f766e; background:var(--brand-soft); border-radius:6px; padding:2px 8px; display:inline-flex; gap:6px; align-items:center; }
+    pre.sql { background:#0b1f1d; color:#ccfbf1; font-family:Consolas, 'JetBrains Mono', Menlo, monospace; font-size:.78rem; padding:14px 16px; border-radius:8px; margin:0; white-space:pre-wrap; }
+    a { color: var(--brand); }
+    @media print { .sidebar, .no-print, .alert { display:none !important; } main { margin:0; padding:0; } body { background:#fff; } }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<nav class="sidebar">
+  <div class="brand">Patho<span>Lab</span><small>Pathology Management</small></div>
+  {% set ep = request.endpoint or '' %}
+  <a href="{{ url_for('order_new') }}" class="cta"><i class="bi bi-plus-lg"></i> New order</a>
+  <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep=='dashboard' }}"><i class="bi bi-grid"></i> Dashboard</a>
+  <a href="{{ url_for('patients') }}" class="{{ 'active' if ep.startswith('patient') }}"><i class="bi bi-people"></i> Patients</a>
+  <a href="{{ url_for('orders') }}" class="{{ 'active' if ep.startswith('order') and ep!='order_new' }}"><i class="bi bi-clipboard2-pulse"></i> Orders</a>
+  <a href="{{ url_for('doctors') }}" class="{{ 'active' if ep.startswith('doctor') }}"><i class="bi bi-person-badge"></i> Doctors</a>
+  <a href="{{ url_for('tests') }}" class="{{ 'active' if ep.startswith('test') }}"><i class="bi bi-eyedropper"></i> Test catalog</a>
+  <a href="{{ url_for('analytics') }}" class="{{ 'active' if ep=='analytics' }}"><i class="bi bi-bar-chart"></i> Analytics &amp; SQL</a>
+</nav>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}
+      <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">{{ m }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

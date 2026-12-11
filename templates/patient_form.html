@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New patient' if mode == 'new' else 'Edit patient' }}{% endblock %}
+{% block content %}
+<h1 class="page">{{ 'Register patient' if mode == 'new' else 'Edit patient' }}</h1>
+<div class="sub">Phone must be unique (UNIQUE constraint) and at least 10 digits (CHECK constraint).</div>
+
+<div class="card" style="max-width:720px">
+  <div class="card-body">
+  <form method="post">
+    <div class="row g-3">
+      <div class="col-md-8"><label class="form-label">Full name</label>
+        <input name="name" class="form-control" required value="{{ p.name or '' }}"></div>
+      <div class="col-md-4"><label class="form-label">Gender</label>
+        <select name="gender" class="form-select" required>
+          {% for g, lbl in [('M','Male'),('F','Female'),('O','Other')] %}
+          <option value="{{ g }}" {{ 'selected' if p.gender == g }}>{{ lbl }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-4"><label class="form-label">Date of birth</label>
+        <input type="date" name="dob" class="form-control" required value="{{ p.dob or '' }}"></div>
+      <div class="col-md-4"><label class="form-label">Phone</label>
+        <input name="phone" class="form-control" required value="{{ p.phone or '' }}" placeholder="10-digit mobile"></div>
+      <div class="col-md-4"><label class="form-label">Email <span class="text-muted">(optional)</span></label>
+        <input type="email" name="email" class="form-control" value="{{ p.email or '' }}"></div>
+      <div class="col-12"><label class="form-label">Address <span class="text-muted">(optional)</span></label>
+        <input name="address" class="form-control" value="{{ p.address or '' }}"></div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+      <button class="btn btn-brand" name="next" value="detail">Save</button>
+      {% if mode == 'new' %}<button class="btn btn-outline-secondary" name="next" value="order">Save &amp; create order</button>{% endif %}
+      <a href="{{ url_for('patients') }}" class="btn btn-link">Cancel</a>
+    </div>
+  </form>
+  </div>
+</div>
+{% endblock %}

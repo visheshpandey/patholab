@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="page">Dashboard</h1>
+<div class="sub">Today at the lab. Every number below comes straight from SQL.</div>
+
+<div class="row g-3 mb-4">
+  {% set cards = [
+    ('Orders today', s.orders_today, 'bi-clipboard2-plus', None),
+    ('Collected today', s.collected_today|inr, 'bi-cash-coin', None),
+    ('Pending reports', s.pending_reports, 'bi-hourglass-split', url_for('orders', status='PENDING')),
+    ('Total dues', s.total_due|inr, 'bi-exclamation-circle', url_for('orders', pay='UNPAID')),
+    ('Abnormal results', s.abnormal, 'bi-activity', None),
+    ('Patients', s.patients, 'bi-people', url_for('patients')),
+  ] %}
+  {% for label, val, icon, link in cards %}
+  <div class="col-md-4 col-xl-2">
+    <div class="card stat h-100">
+      <div class="label"><i class="bi {{ icon }}"></i> {{ label }}</div>
+      <div class="value">{% if link %}<a href="{{ link }}" class="text-reset text-decoration-none">{{ val }}</a>{% else %}{{ val }}{% endif %}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Last 7 days <span class="db-note"><i class="bi bi-database"></i> CALL sp_daily_revenue()</span>
+      </div>
+      <div class="card-body">
+        {% for r in week %}
+        <div class="d-flex align-items-center mb-2" style="font-size:.82rem">
+          <div style="width:62px" class="text-muted">{{ r.day.strftime('%a %d') }}</div>
+          <div class="flex-grow-1">
+            <div style="height:9px;border-radius:5px;background:#99f6e4;width:{{ (r.billed|float / max_val * 100)|round(1) }}%"></div>
+            <div style="height:9px;border-radius:5px;background:#0f766e;margin-top:3px;width:{{ (r.collected|float / max_val * 100)|round(1) }}%"></div>
+          </div>
+          <div style="width:92px" class="text-end">{{ r.collected|inr }}</div>
+        </div>
+        {% endfor %}
+        <div class="mt-3 small text-muted">
+          <span style="display:inline-block;width:10px;height:10px;background:#99f6e4;border-radius:3px"></span> Billed &nbsp;
+          <span style="display:inline-block;width:10px;height:10px;background:#0f766e;border-radius:3px"></span> Collected (amount shown)
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Recent orders <span class="db-note"><i class="bi bi-database"></i> v_order_summary</span>
+      </div>
+      <div class="table-responsive">
+      <table class="table table-hover">
+        <thead><tr><th>#</th><th>Patient</th><th>Tests</th><th>Net</th><th>Status</th><th>Payment</th></tr></thead>
+        <tbody>
+        {% for o in recent %}
+          <tr onclick="location.href='{{ url_for('order_detail', oid=o.order_id) }}'" style="cursor:pointer">
+            <td>{{ o.order_id }}</td><td>{{ o.patient_name }}</td><td>{{ o.test_count }}</td>
+            <td>{{ o.net_amount|inr }}</td>
+            <td><span class="badge badge-{{ o.status }}">{{ o.status }}</span></td>
+            <td><span class="badge badge-{{ o.payment_state }}">{{ o.payment_state }}</span></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

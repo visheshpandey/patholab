@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Doctors{% endblock %}
+{% block content %}
+<h1 class="page">Referring doctors</h1>
+<div class="sub">A doctor linked to any order cannot be deleted (FOREIGN KEY ... ON DELETE RESTRICT).</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>ID</th><th>Name</th><th>Specialization</th><th>Phone</th><th>Clinic</th><th>Orders</th><th></th></tr></thead>
+        <tbody>
+        {% for d in rows %}
+          <tr>
+            <td>{{ d.doctor_id }}</td><td class="fw-semibold">{{ d.name }}</td><td>{{ d.specialization }}</td>
+            <td>{{ d.phone }}</td><td class="text-muted">{{ d.clinic or '' }}</td><td>{{ d.orders }}</td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('doctor_delete', did=d.doctor_id) }}" onsubmit="return confirm('Delete {{ d.name }}?')">
+                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header">Add doctor</div>
+      <div class="card-body">
+        <form method="post">
+          <div class="mb-2"><label class="form-label">Name</label><input name="name" class="form-control" required placeholder="Dr. ..."></div>
+          <div class="mb-2"><label class="form-label">Specialization</label><input name="specialization" class="form-control" required></div>
+          <div class="mb-2"><label class="form-label">Phone</label><input name="phone" class="form-control" required></div>
+          <div class="mb-3"><label class="form-label">Clinic / hospital</label><input name="clinic" class="form-control"></div>
+          <button class="btn btn-brand w-100">Add doctor</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

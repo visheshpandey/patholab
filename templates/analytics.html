@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Analytics &amp; SQL{% endblock %}
+{% block content %}
+<h1 class="page">Analytics &amp; SQL</h1>
+<div class="sub">Each result below is produced by the SQL shown beside it, run live against MySQL.</div>
+
+{% for r in results %}
+<div class="card mb-3">
+  <div class="card-header">{{ r.title }}</div>
+  <div class="row g-0">
+    <div class="col-xl-5 p-3"><pre class="sql">{{ r.sql }}</pre></div>
+    <div class="col-xl-7">
+      <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr>{% for c in r.cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in r.rows %}
+          <tr>{% for c in r.cols %}<td>{% if c in ('payment_state',) %}<span class="badge badge-{{ row[c] }}">{{ row[c] }}</span>{% else %}{{ row[c] }}{% endif %}</td>{% endfor %}</tr>
+        {% else %}
+          <tr><td class="text-muted p-3">No rows.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    Stored procedure: daily revenue
+    <form class="d-flex gap-2 align-items-center" method="get">
+      <input type="date" name="from" value="{{ d_from }}" class="form-control form-control-sm">
+      <span class="small">to</span>
+      <input type="date" name="to" value="{{ d_to }}" class="form-control form-control-sm">
+      <button class="btn btn-sm btn-brand">Run</button>
+    </form>
+  </div>
+  <div class="row g-0">
+    <div class="col-xl-5 p-3"><pre class="sql">CALL sp_daily_revenue('{{ d_from }}', '{{ d_to }}');</pre></div>
+    <div class="col-xl-7">
+      <table class="table table-sm">
+        <thead><tr><th>day</th><th>orders</th><th>billed</th><th>collected</th></tr></thead>
+        <tbody>
+        {% for r in proc_rows %}<tr><td>{{ r.day }}</td><td>{{ r.orders }}</td><td>{{ r.billed|inr }}</td><td>{{ r.collected|inr }}</td></tr>
+        {% else %}<tr><td colspan="4" class="text-muted p-3">No activity in this range.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Database objects (from information_schema)</div>
+  <table class="table table-sm">
+    <thead><tr><th>Type</th><th>Name</th><th>Detail</th></tr></thead>
+    <tbody>
+    {% for o in objects %}<tr><td><span class="badge bg-light text-dark border">{{ o.type }}</span></td><td><code>{{ o.name }}</code></td><td class="text-muted">{{ o.detail }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
