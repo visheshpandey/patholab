@@ -4,6 +4,9 @@ from contextlib import contextmanager
 
 import mysql.connector
 from dotenv import load_dotenv
+from flask import has_request_context, request, session
+
+import sqllog
 
 load_dotenv()
 
@@ -20,7 +23,16 @@ def get_conn(with_db=True):
     cfg = dict(DB_CONFIG)
     if not with_db:
         cfg.pop("database")
-    return mysql.connector.connect(**cfg)
+    conn = mysql.connector.connect(**cfg)
+    # tell the audit triggers which login is making the change
+    if has_request_context() and session.get("username"):
+        cur = conn.cursor()
+        cur.execute("SET @app_user = %s", (session["username"],))
+        cur.close()
+    # show the app's statements on the Live SQL page (not that page's own)
+    if has_request_context() and not (request.endpoint or "").startswith("sql_live"):
+        return sqllog.LoggedConnection(conn, session.get("username", ""))
+    return conn
 
 
 def query(sql, params=None, one=False):
@@ -92,6 +104,8 @@ def db_error_message(err):
             return "Duplicate phone number - this phone is already registered (UNIQUE constraint)."
         if "uq_test_code" in msg:
             return "Duplicate test code (UNIQUE constraint)."
+        if "uq_test_range" in msg:
+            return "A range for this test, gender and starting age already exists (UNIQUE constraint)."
         if "uq_order_test" in msg:
             return "The same test was selected twice for one order (UNIQUE constraint)."
         return f"Duplicate value: {msg}"

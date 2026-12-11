@@ -60,6 +60,11 @@
         <div class="d-flex justify-content-between mb-3"><span class="text-muted">Estimated total</span><span id="est" class="fw-semibold">₹0.00</span></div>
         <label class="form-label">Discount ₹</label>
         <input name="discount" type="number" step="0.01" min="0" value="0" class="form-control mb-3">
+        <label class="form-label">Paid now ₹ <span class="text-muted small">(optional)</span></label>
+        <div class="input-group mb-3">
+          <input name="paid_now" type="number" step="0.01" min="0.01" class="form-control">
+          <select name="mode" class="form-select">{% for m in ['CASH','UPI','CARD'] %}<option>{{ m }}</option>{% endfor %}</select>
+        </div>
         <button class="btn btn-brand w-100 py-2"><i class="bi bi-check2"></i> Create order</button>
         <div class="small text-muted mt-2">The final bill is calculated by MySQL triggers, not by this page. The discount must not exceed the total (CHECK constraint).</div>
       </div>

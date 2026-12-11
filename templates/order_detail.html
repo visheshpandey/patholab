@@ -6,7 +6,7 @@
     <h1 class="page">Order #{{ o.order_id }}
       <span class="badge badge-{{ o.status }} align-middle">{{ o.status }}</span>
       <span class="badge badge-{{ o.payment_state }} align-middle">{{ o.payment_state }}</span></h1>
-    <div class="sub"><a href="{{ url_for('patient_detail', pid=o.patient_id) }}">{{ o.patient_name }}</a> · {{ o.phone }} · Ref: {{ o.doctor_name }} · {{ o.order_date.strftime('%d %b %Y, %I:%M %p') }}</div>
+    <div class="sub">{% if can('patient_detail') %}<a href="{{ url_for('patient_detail', pid=o.patient_id) }}">{{ o.patient_name }}</a>{% else %}{{ o.patient_name }}{% endif %} · {{ o.phone }} · Ref: {{ o.doctor_name }} · {{ o.order_date.strftime('%d %b %Y, %I:%M %p') }}</div>
   </div>
   <a href="{{ url_for('order_report', oid=o.order_id) }}" class="btn btn-brand"><i class="bi bi-printer"></i> Report</a>
 </div>
@@ -18,6 +18,7 @@
         Enter results <span class="db-note"><i class="bi bi-lightning-charge"></i> trg_ot_flag · trg_ot_autocomplete</span>
       </div>
       <form method="post" action="{{ url_for('order_results', oid=o.order_id) }}">
+      <fieldset {{ 'disabled' if not can('order_results') }}>
       <div class="table-responsive">
       <table class="table">
         <thead><tr><th>Test</th><th>Normal range</th><th style="width:170px">Result</th><th>Flag</th><th>Billed price</th></tr></thead>
@@ -36,8 +37,11 @@
         </tbody>
       </table>
       </div>
+      {% if can('order_results') %}
       <div class="card-body border-top"><button class="btn btn-brand"><i class="bi bi-save"></i> Save results</button>
         <span class="small text-muted ms-2">Leave a box empty to keep that test pending.</span></div>
+      {% endif %}
+      </fieldset>
       </form>
     </div>
   </div>
@@ -53,11 +57,13 @@
         <div class="d-flex justify-content-between"><span class="text-muted">Paid</span><span>{{ o.paid|inr }}</span></div>
         <div class="d-flex justify-content-between fs-5 fw-bold mt-1"><span>Due</span><span>{{ due|inr }}</span></div>
         <div class="small text-muted mt-1">Due from <code>fn_order_due({{ o.order_id }})</code></div>
+        {% if can('order_discount') %}
         <form method="post" action="{{ url_for('order_discount', oid=o.order_id) }}" class="input-group input-group-sm mt-3">
           <span class="input-group-text">Discount ₹</span>
           <input name="discount" type="number" step="0.01" min="0" class="form-control" value="{{ o.discount }}">
           <button class="btn btn-outline-secondary">Update</button>
         </form>
+        {% endif %}
       </div>
     </div>
 
@@ -72,6 +78,7 @@
         <li class="list-group-item text-muted small">No payments yet.</li>
         {% endfor %}
       </ul>
+      {% if can('order_pay') %}
       <div class="card-body border-top">
         <form method="post" action="{{ url_for('order_pay', oid=o.order_id) }}" class="row g-2">
           <div class="col-6"><input name="amount" type="number" step="0.01" class="form-control" placeholder="Amount" value="{{ due if due > 0 else '' }}" required></div>
@@ -79,6 +86,7 @@
           <div class="col-12"><button class="btn btn-brand w-100">Record payment</button></div>
         </form>
       </div>
+      {% endif %}
     </div>
   </div>
 </div>

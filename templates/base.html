@@ -52,13 +52,23 @@
 <nav class="sidebar">
   <div class="brand">Patho<span>Lab</span><small>Pathology Management</small></div>
   {% set ep = request.endpoint or '' %}
-  <a href="{{ url_for('order_new') }}" class="cta"><i class="bi bi-plus-lg"></i> New order</a>
+  {% if can('order_new') %}<a href="{{ url_for('order_new') }}" class="cta"><i class="bi bi-plus-lg"></i> New order</a>{% endif %}
   <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep=='dashboard' }}"><i class="bi bi-grid"></i> Dashboard</a>
-  <a href="{{ url_for('patients') }}" class="{{ 'active' if ep.startswith('patient') }}"><i class="bi bi-people"></i> Patients</a>
+  {% if can('patients') %}<a href="{{ url_for('patients') }}" class="{{ 'active' if ep.startswith('patient') }}"><i class="bi bi-people"></i> Patients</a>{% endif %}
   <a href="{{ url_for('orders') }}" class="{{ 'active' if ep.startswith('order') and ep!='order_new' }}"><i class="bi bi-clipboard2-pulse"></i> Orders</a>
-  <a href="{{ url_for('doctors') }}" class="{{ 'active' if ep.startswith('doctor') }}"><i class="bi bi-person-badge"></i> Doctors</a>
-  <a href="{{ url_for('tests') }}" class="{{ 'active' if ep.startswith('test') }}"><i class="bi bi-eyedropper"></i> Test catalog</a>
-  <a href="{{ url_for('analytics') }}" class="{{ 'active' if ep=='analytics' }}"><i class="bi bi-bar-chart"></i> Analytics &amp; SQL</a>
+  {% if can('doctors') %}<a href="{{ url_for('doctors') }}" class="{{ 'active' if ep.startswith('doctor') }}"><i class="bi bi-person-badge"></i> Doctors</a>{% endif %}
+  {% if can('tests') %}<a href="{{ url_for('tests') }}" class="{{ 'active' if ep.startswith('test') or ep.startswith('range') }}"><i class="bi bi-eyedropper"></i> Test catalog</a>{% endif %}
+  {% if can('analytics') %}<a href="{{ url_for('analytics') }}" class="{{ 'active' if ep=='analytics' }}"><i class="bi bi-bar-chart"></i> Analytics &amp; SQL</a>{% endif %}
+  {% if can('audit') %}<a href="{{ url_for('audit') }}" class="{{ 'active' if ep=='audit' }}"><i class="bi bi-clock-history"></i> Audit log</a>{% endif %}
+  {% if can('sql_live') %}<a href="{{ url_for('sql_live') }}" target="patholab_sql" class="{{ 'active' if ep=='sql_live' }}"><i class="bi bi-terminal"></i> Live SQL</a>{% endif %}
+  {% if can('transaction_demo') %}<a href="{{ url_for('transaction_demo') }}" class="{{ 'active' if ep=='transaction_demo' }}"><i class="bi bi-arrow-repeat"></i> Transactions</a>{% endif %}
+  {% if session.user_id %}
+  <div class="border-top border-secondary mt-3 pt-3 small" style="color:#b6d7d2">
+    <div class="px-2"><div class="fw-semibold text-white">{{ session.full_name }}</div><div>{{ session.role|title }}</div></div>
+    <a href="{{ url_for('password') }}" class="mt-1"><i class="bi bi-key"></i> Change password</a>
+    <form method="post" action="{{ url_for('logout') }}" class="px-2"><button class="btn btn-sm btn-outline-light w-100">Sign out</button></form>
+  </div>
+  {% endif %}
 </nav>
 <main>
   {% with msgs = get_flashed_messages(with_categories=true) %}

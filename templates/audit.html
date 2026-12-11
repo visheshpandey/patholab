@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1 class="page">Audit log</h1>
+<div class="sub">Written by AFTER INSERT / UPDATE / DELETE triggers on orders, results and payments. Latest 200 rows.</div>
+<form method="get" class="mb-3" style="max-width:260px">
+  <select name="table" class="form-select" onchange="this.form.submit()">
+    <option value="">All tables</option>
+    {% for v, label in [('lab_order','Orders'), ('order_test','Results'), ('payment','Payments')] %}
+    <option value="{{ v }}" {{ 'selected' if v == table }}>{{ label }}</option>{% endfor %}
+  </select>
+</form>
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-sm">
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Table</th><th>Row</th><th>Old values</th><th>New values</th></tr></thead>
+    <tbody>
+    {% for a in rows %}
+      <tr><td class="text-nowrap">{{ a.changed_at.strftime('%d %b, %I:%M:%S %p') }}</td><td class="fw-semibold">{{ a.changed_by }}</td>
+        <td>{{ a.action }}</td><td><code>{{ a.table_name }}</code></td><td>{{ a.row_id }}</td>
+        <td class="small text-muted">{{ a.old_values or '' }}</td><td class="small">{{ a.new_values or '' }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="text-muted p-3">No changes recorded yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

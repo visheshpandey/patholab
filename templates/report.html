@@ -16,7 +16,8 @@
 {% block content %}
 <div class="no-print d-flex gap-2 mb-3">
   <a href="{{ url_for('order_detail', oid=h.order_id) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back to order</a>
-  <button onclick="window.print()" class="btn btn-brand"><i class="bi bi-printer"></i> Print / Save PDF</button>
+  <button onclick="window.print()" class="btn btn-brand"><i class="bi bi-printer"></i> Print</button>
+  <a href="{{ url_for('order_pdf', oid=h.order_id) }}" class="btn btn-brand"><i class="bi bi-qr-code"></i> Download PDF with QR</a>
   <span class="db-note ms-2"><i class="bi bi-database"></i> SELECT * FROM v_patient_report WHERE order_id = {{ h.order_id }}</span>
 </div>
 

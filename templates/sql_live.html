@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Live SQL{% endblock %}
+{% block content %}
+<h1 class="page">Live SQL</h1>
+<div class="sub">Every statement the app sends to MySQL, newest first. Keep this open in its own window and use the app in another.</div>
+
+<div class="d-flex gap-4 align-items-center mb-3">
+  <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="reads">
+    <label class="form-check-label" for="reads">Show SELECT and CALL too</label></div>
+  <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="pause">
+    <label class="form-check-label" for="pause">Pause</label></div>
+  <button class="btn btn-sm btn-outline-secondary" id="clear">Clear screen</button>
+</div>
+<div id="log"></div>
+<div id="empty" class="text-muted">Waiting for statements. Create an order or enter a result in another window.</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const triggers = {{ triggers|tojson }};
+  const log = document.getElementById('log');
+  let last = 0, entries = [];
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function render() {
+    const reads = document.getElementById('reads').checked;
+    const shown = entries.filter(e => reads || e.kind === 'write' || e.error).slice(-100).reverse();
+    log.replaceChildren(...shown.map(e => {
+      const box = el('div', 'mb-3');
+      box.append(el('div', 'small text-muted mb-1', e.time + ' · ' + (e.who || 'not signed in') + (e.rows > 1 ? ' · ' + e.rows + ' rows' : '')));
+      box.append(el('pre', 'sql', e.sql + ';'));
+      const fired = e.event && !e.error ? triggers[e.event + ' ' + e.table] : null;
+      if (fired) box.append(el('div', 'db-note mt-1', 'Triggers on this statement: ' + fired.join(', ')));
+      if (e.error) box.append(el('div', 'alert alert-danger py-1 px-2 mt-1 mb-0', e.error));
+      return box;
+    }));
+    document.getElementById('empty').hidden = shown.length > 0;
+  }
+
+  async function poll() {
+    if (!document.getElementById('pause').checked) {
+      try {
+        const r = await fetch('{{ url_for('sql_live_data') }}?after=' + last);
+        const fresh = await r.json();
+        if (fresh.length) {
+          last = fresh[fresh.length - 1].id;
+          entries = entries.concat(fresh).slice(-300);
+          render();
+        }
+      } catch (err) { /* app restarting or signed out: try again */ last = 0; entries = []; }
+    }
+    setTimeout(poll, 1000);
+  }
+
+  document.getElementById('reads').addEventListener('change', render);
+  document.getElementById('clear').addEventListener('click', () => { entries = []; render(); });
+  poll();
+</script>
+{% endblock %}

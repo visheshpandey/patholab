@@ -32,7 +32,7 @@ DB_PASSWORD=your_mysql_password
 DB_NAME=patholab
 ```
 
-**4. Build the database** (schema, triggers, views, routines and demo data):
+**4. Build the database** (schema, triggers, views, routines and demo data). This **erases** any existing `patholab` database:
 ```bash
 python init_db.py
 ```
@@ -45,6 +45,34 @@ python app.py
 ```
 Then open **http://127.0.0.1:5000**.
 
+**Windows shortcut:** double-click `start_patholab.bat`. It runs a private MySQL on port 3307 (set `DB_PORT=3307` and an empty `DB_PASSWORD` in `.env`), keeps your data between runs and upgrades it when needed.
+
+**Upgrading an existing database** without losing data: `python migrate.py`
+
+## Logins
+
+| Username | Password | Role | Can open |
+|---|---|---|---|
+| `admin` | `admin123` | Admin | everything |
+| `reception` | `reception123` | Receptionist | patients, new order, payments, transactions |
+| `tech` | `tech123` | Lab technician | orders, enter results |
+
+Change these with **Change password** after signing in.
+
+## Phase 2 features (PRD items 1, 2, 3, 6, 9, 12)
+
+| Feature | Database objects | Where to see it |
+|---|---|---|
+| Role-based login | `app_user` | sign-in page |
+| Audit log | `audit_log`, 9 `trg_audit_*` triggers | Audit log |
+| Ranges by age and gender | `test_range`, `fn_ref_min`, `fn_ref_max`, `trg_ot_flag` | Test catalog → edit a test |
+| PDF with QR verification | `lab_order.verify_code`, `trg_order_verify_code` | Report → Download PDF with QR |
+| Dashboard charts | aggregate queries | Dashboard (Admin) |
+| Live SQL (extra) | statements as they run, with their triggers | Live SQL (Admin) |
+| Transaction rollback | START TRANSACTION, SAVEPOINT, ROLLBACK | Transactions, and "Paid now" on New order |
+
+The QR code holds the address the app was opened at. A phone can only open it if the app is reachable from the phone; set `PUBLIC_BASE_URL` in `.env` to that address.
+
 ---
 
 ## Project structure
@@ -54,12 +82,16 @@ patholab/
 ├── db.py                   connection, query helpers, readable MySQL error messages
 ├── queries.py              the 5 analytic queries (SQL text shown in the app)
 ├── init_db.py              builds the DB from sql/ (handles DELIMITER)
+├── migrate.py              upgrades an existing DB without erasing it
+├── auth.py                 login and role permissions
+├── pdf_report.py           PDF report with QR code
 ├── sql/
 │   ├── 01_schema.sql       6 tables, PK/FK/UNIQUE/CHECK/ENUM, generated column
 │   ├── 02_triggers.sql     6 triggers
 │   ├── 03_views_routines.sql  2 views, 1 function, 1 stored procedure
 │   ├── 04_seed.sql         demo data (inserted through the triggers)
-│   └── patholab_full.sql   all four files in one (for Workbench / phpMyAdmin)
+│   ├── 05_phase2.sql       login, audit, reference ranges, verification
+│   └── patholab_full.sql   all five files in one (for Workbench / phpMyAdmin)
 ├── templates/              Jinja2 pages
 └── static/vendor/          Bootstrap CSS/JS + icons (offline)
 ```
@@ -86,6 +118,7 @@ patholab/
 
 ## Demo script (about 3 minutes)
 
+0. **Sign in** as `admin`.
 1. **Dashboard:** the cards come from SQL, and the 7-day chart is `CALL sp_daily_revenue()`.
 2. **Patients → Add patient:** save. Then add another patient with the **same phone**, which shows the *UNIQUE constraint* error.
 3. **New order:** pick the patient, 3 tests and a ₹50 discount. The bill appears, computed by **trg_ot_price_lock + trg_ot_bill_add**.

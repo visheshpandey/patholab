@@ -13,17 +13,42 @@
     ('Abnormal results', s.abnormal, 'bi-activity', None),
     ('Patients', s.patients, 'bi-people', url_for('patients')),
   ] %}
+  {% if session.role == 'TECHNICIAN' %}{% set cards = [cards[0], cards[2], cards[4]] %}{% endif %}
   {% for label, val, icon, link in cards %}
-  <div class="col-md-4 col-xl-2">
+  <div class="col-md-4 col-xxl-2">
     <div class="card stat h-100">
       <div class="label"><i class="bi {{ icon }}"></i> {{ label }}</div>
-      <div class="value">{% if link %}<a href="{{ link }}" class="text-reset text-decoration-none">{{ val }}</a>{% else %}{{ val }}{% endif %}</div>
+      <div class="value">{% if link and not (label == 'Patients' and not can('patients')) %}<a href="{{ link }}" class="text-reset text-decoration-none">{{ val }}</a>{% else %}{{ val }}{% endif %}</div>
     </div>
   </div>
   {% endfor %}
 </div>
 
+{% if charts %}
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">Revenue trend, last 30 days</div>
+      <div class="card-body"><div style="height:230px"><canvas id="trend"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card h-100">
+      <div class="card-header">Revenue by test category</div>
+      <div class="card-body"><div style="height:250px"><canvas id="category"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card h-100">
+      <div class="card-header">Orders by referring doctor</div>
+      <div class="card-body"><div style="height:250px"><canvas id="referrals"></canvas></div></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="row g-3">
+  {% if session.role != 'TECHNICIAN' %}
   <div class="col-xl-5">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
@@ -47,6 +72,7 @@
       </div>
     </div>
   </div>
+  {% endif %}
   <div class="col-xl-7">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
@@ -70,4 +96,24 @@
     </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+{% if charts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+  const c = {{ charts|tojson }};
+  // a new object per chart: Chart.js writes its axes into the options it is given
+  const base = () => ({ responsive: true, maintainAspectRatio: false });
+  new Chart(document.getElementById('trend'), { type: 'line', options: base(), data: { labels: c.days, datasets: [
+    { label: 'Billed', data: c.billed, borderColor: '#5eead4', backgroundColor: '#5eead4', tension: .3 },
+    { label: 'Collected', data: c.collected, borderColor: '#0f766e', backgroundColor: '#0f766e', tension: .3 }]}});
+  new Chart(document.getElementById('category'), { type: 'doughnut',
+    options: { ...base(), plugins: { legend: { position: 'bottom' } } },
+    data: { labels: c.category.labels, datasets: [{ data: c.category.values,
+      backgroundColor: ['#0f766e','#2563eb','#d97706','#dc2626','#7c3aed','#0891b2','#65a30d','#db2777'] }]}});
+  new Chart(document.getElementById('referrals'), { type: 'bar',
+    options: { ...base(), indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 } } } },
+    data: { labels: c.referrals.labels, datasets: [{ data: c.referrals.values, backgroundColor: '#0f766e' }]}});
+</script>
+{% endif %}
 {% endblock %}

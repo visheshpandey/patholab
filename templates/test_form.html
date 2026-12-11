@@ -21,4 +21,32 @@
   </form>
   </div>
 </div>
+
+<div class="card mt-3" style="max-width:720px">
+  <div class="card-header">Reference ranges by gender and age</div>
+  <table class="table table-sm">
+    <thead><tr><th>Gender</th><th>Age</th><th>Normal range</th><th></th></tr></thead>
+    <tbody>
+    {% for r in ranges %}
+      <tr><td>{{ {'M':'Male','F':'Female','A':'Any'}[r.gender] }}</td><td>{{ r.age_min }} – {{ r.age_max }}</td>
+        <td>{{ r.normal_min }} – {{ r.normal_max }} {{ t.unit }}</td>
+        <td class="text-end"><form method="post" action="{{ url_for('range_delete', tid=t.test_id, rid=r.range_id) }}">
+          <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form></td></tr>
+    {% else %}
+      <tr><td colspan="4" class="text-muted p-3">None: the default range above applies to everyone.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="card-body border-top">
+    <form method="post" action="{{ url_for('range_add', tid=t.test_id) }}" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label">Gender</label>
+        <select name="gender" class="form-select"><option value="A">Any</option><option value="M">Male</option><option value="F">Female</option></select></div>
+      <div class="col-md-2"><label class="form-label">Age from</label><input name="age_min" type="number" min="0" value="0" class="form-control" required></div>
+      <div class="col-md-2"><label class="form-label">Age to</label><input name="age_max" type="number" min="0" value="150" class="form-control" required></div>
+      <div class="col-md-2"><label class="form-label">Min</label><input name="normal_min" type="number" step="0.01" class="form-control" required></div>
+      <div class="col-md-2"><label class="form-label">Max</label><input name="normal_max" type="number" step="0.01" class="form-control" required></div>
+      <div class="col-md-1"><button class="btn btn-brand w-100 px-1">Add</button></div>
+    </form>
+  </div>
+</div>
 {% endblock %}

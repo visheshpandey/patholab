@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block content %}
+<h1 class="page">Transaction and rollback demo</h1>
+<div class="sub">An order and its payment run in one transaction. Enter more than the test price to make the payment fail.
+  A successful run saves a real order.</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="post" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label">Patient</label>
+        <select name="patient_id" class="form-select">{% for p in patients %}
+          <option value="{{ p.patient_id }}" {{ 'selected' if form.patient_id == p.patient_id|string }}>{{ p.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label">Test</label>
+        <select name="test_id" class="form-select">{% for t in tests %}
+          <option value="{{ t.test_id }}" {{ 'selected' if form.test_id == t.test_id|string }}>{{ t.name }} ({{ t.price|inr }})</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label">Payment ₹</label>
+        <input name="amount" type="number" step="0.01" class="form-control" value="{{ form.amount or 99999 }}" required></div>
+      <div class="col-md-3"><label class="form-label">If the payment fails</label>
+        <select name="on_error" class="form-select">
+          <option value="all">ROLLBACK everything</option>
+          <option value="savepoint" {{ 'selected' if form.on_error == 'savepoint' }}>ROLLBACK TO SAVEPOINT (keep order)</option>
+        </select></div>
+      <div class="col-md-1"><button class="btn btn-brand w-100 px-1">Run</button></div>
+    </form>
+  </div>
+</div>
+
+{% if result %}
+{% set log, before, after = result %}
+<div class="row g-3">
+  <div class="col-xl-8"><pre class="sql">{% for kind, text in log %}{{ '-- ERROR: ' if kind == 'error' }}{{ text }}{{ '' if kind == 'error' else ';' }}
+{% endfor %}</pre></div>
+  {% if before %}
+  <div class="col-xl-4">
+    <div class="card">
+      <table class="table table-sm">
+        <thead><tr><th>Rows</th><th>Before</th><th>After</th></tr></thead>
+        <tbody>{% for k, label in [('orders','lab_order'), ('tests','order_test'), ('payments','payment')] %}
+          <tr><td><code>{{ label }}</code></td><td>{{ before[k] }}</td><td class="fw-semibold">{{ after[k] }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="small text-muted mt-2">A rolled-back order still uses up its ID number: AUTO_INCREMENT is not rolled back.</div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

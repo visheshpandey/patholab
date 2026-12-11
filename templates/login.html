@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card mt-5" style="max-width:360px">
+  <div class="card-body">
+    <h1 class="page mb-3">Sign in</h1>
+    <form method="post">
+      <label class="form-label">Username</label><input name="username" class="form-control mb-3" required autofocus>
+      <label class="form-label">Password</label><input name="password" type="password" class="form-control mb-3" required>
+      <button class="btn btn-brand w-100">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

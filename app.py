@@ -4,13 +4,17 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 import mysql.connector
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, Response, flash, jsonify, redirect, render_template, request, session, url_for
 
-from db import call_proc, db_error_message, execute, query, transaction
+from auth import init_auth
+from db import call_proc, db_error_message, execute, get_conn, query, transaction
+from pdf_report import build_report_pdf
+import sqllog
 from queries import ANALYTIC_QUERIES, DB_OBJECTS_SQL
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "patholab-dev-key")
+init_auth(app)
 
 
 @app.template_filter("inr")
@@ -45,7 +49,28 @@ def dashboard():
     recent = query("SELECT * FROM v_order_summary ORDER BY order_date DESC LIMIT 8")
     week = call_proc("sp_daily_revenue", (date.today() - timedelta(days=6), date.today()))
     max_val = max([float(r["billed"]) for r in week] + [float(r["collected"]) for r in week] + [1])
-    return render_template("dashboard.html", s=stats, recent=recent, week=week, max_val=max_val)
+    charts = dashboard_charts() if session.get("role") == "ADMIN" else None
+    return render_template("dashboard.html", s=stats, recent=recent, week=week, max_val=max_val, charts=charts)
+
+
+def dashboard_charts():
+    days = [date.today() - timedelta(days=n) for n in range(29, -1, -1)]
+    by_day = {r["day"]: r for r in call_proc("sp_daily_revenue", (days[0], days[-1]))}
+    category = query(
+        """SELECT t.category AS label, SUM(ot.price) AS value
+           FROM order_test ot JOIN test t ON t.test_id = ot.test_id
+           GROUP BY t.category ORDER BY value DESC""")
+    referrals = query(
+        """SELECT COALESCE(d.name, 'Self / walk-in') AS label, COUNT(*) AS value
+           FROM lab_order o LEFT JOIN doctor d ON d.doctor_id = o.doctor_id
+           GROUP BY d.doctor_id, d.name ORDER BY value DESC""")
+    return {
+        "days": [d.strftime("%d %b") for d in days],
+        "billed": [float(by_day.get(d, {}).get("billed", 0)) for d in days],
+        "collected": [float(by_day.get(d, {}).get("collected", 0)) for d in days],
+        "category": {"labels": [r["label"] for r in category], "values": [float(r["value"]) for r in category]},
+        "referrals": {"labels": [r["label"] for r in referrals], "values": [r["value"] for r in referrals]},
+    }
 
 
 # ------------------------------------------------------------------ patients
@@ -211,7 +236,8 @@ def test_edit(tid):
         except mysql.connector.Error as e:
             flash(db_error_message(e), "danger")
     t = query("SELECT * FROM test WHERE test_id=%s", (tid,), one=True)
-    return render_template("test_form.html", t=t, sample_types=SAMPLE_TYPES)
+    ranges = query("SELECT * FROM test_range WHERE test_id=%s ORDER BY age_min, gender", (tid,))
+    return render_template("test_form.html", t=t, sample_types=SAMPLE_TYPES, ranges=ranges)
 
 
 @app.route("/tests/<int:tid>/delete", methods=["POST"])
@@ -263,10 +289,14 @@ def order_new():
                 if discount:
                     cur.execute("UPDATE lab_order SET discount=%s WHERE order_id=%s",
                                 (discount, order_id))
+                paid_now = to_decimal(f.get("paid_now"))
+                if paid_now is not None:
+                    cur.execute("INSERT INTO payment (order_id, amount, mode) VALUES (%s, %s, %s)",
+                                (order_id, paid_now, f.get("mode", "CASH")))
             flash(f"Order #{order_id} created. Bill was calculated by the database triggers.", "success")
             return redirect(url_for("order_detail", oid=order_id))
         except mysql.connector.Error as e:
-            flash(db_error_message(e), "danger")
+            flash(db_error_message(e) + " Nothing was saved: the whole order was rolled back.", "danger")
             return redirect(url_for("order_new", patient_id=patient_id))
 
     patients_ = query("SELECT patient_id, name, phone FROM patient ORDER BY name")
@@ -288,8 +318,11 @@ def order_detail(oid):
         flash("Order not found.", "warning")
         return redirect(url_for("orders"))
     items = query(
-        """SELECT ot.*, t.code, t.name, t.unit, t.normal_min, t.normal_max, t.price AS current_price
+        """SELECT ot.*, t.code, t.name, t.unit, t.price AS current_price,
+                  COALESCE(ot.ref_min, fn_ref_min(t.test_id, o.patient_id, DATE(o.order_date))) AS normal_min,
+                  COALESCE(ot.ref_max, fn_ref_max(t.test_id, o.patient_id, DATE(o.order_date))) AS normal_max
            FROM order_test ot JOIN test t ON t.test_id = ot.test_id
+           JOIN lab_order o ON o.order_id = ot.order_id
            WHERE ot.order_id=%s ORDER BY t.category, t.name""",
         (oid,),
     )
@@ -354,6 +387,149 @@ def order_report(oid):
         return redirect(url_for("orders"))
     summary = query("SELECT * FROM v_order_summary WHERE order_id=%s", (oid,), one=True)
     return render_template("report.html", rows=rows, h=rows[0], s=summary)
+
+
+# ------------------------------------------------------------------ reference ranges
+@app.route("/tests/<int:tid>/ranges", methods=["POST"])
+def range_add(tid):
+    f = request.form
+    try:
+        execute("""INSERT INTO test_range (test_id, gender, age_min, age_max, normal_min, normal_max)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (tid, f["gender"], f["age_min"], f["age_max"], f["normal_min"], f["normal_max"]))
+        flash("Reference range added. It applies to results entered from now on.", "success")
+    except mysql.connector.Error as e:
+        flash(db_error_message(e), "danger")
+    return redirect(url_for("test_edit", tid=tid))
+
+
+@app.route("/tests/<int:tid>/ranges/<int:rid>/delete", methods=["POST"])
+def range_delete(tid, rid):
+    execute("DELETE FROM test_range WHERE range_id=%s AND test_id=%s", (rid, tid))
+    flash("Reference range removed.", "success")
+    return redirect(url_for("test_edit", tid=tid))
+
+
+# ------------------------------------------------------------------ PDF + verification
+def verification_url(order_id):
+    code = query("SELECT verify_code FROM lab_order WHERE order_id=%s", (order_id,), one=True)["verify_code"]
+    base = os.getenv("PUBLIC_BASE_URL") or request.host_url
+    return base.rstrip("/") + url_for("verify", code=code)
+
+
+@app.route("/orders/<int:oid>/report.pdf")
+def order_pdf(oid):
+    rows = query("SELECT * FROM v_patient_report WHERE order_id=%s ORDER BY category, test_name", (oid,))
+    if not rows:
+        flash("Order not found.", "warning")
+        return redirect(url_for("orders"))
+    summary = query("SELECT * FROM v_order_summary WHERE order_id=%s", (oid,), one=True)
+    return Response(
+        build_report_pdf(rows, summary, verification_url(oid)), mimetype="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=patholab-report-{oid}.pdf"},
+    )
+
+
+@app.route("/verify/<code>")
+def verify(code):
+    """Public page: confirms that a printed report matches the database."""
+    o = query("SELECT order_id FROM lab_order WHERE verify_code=%s", (code,), one=True)
+    rows = query("SELECT * FROM v_patient_report WHERE order_id=%s ORDER BY category, test_name",
+                 (o["order_id"],)) if o else []
+    return render_template("verify.html", rows=rows), 200 if rows else 404
+
+
+# ------------------------------------------------------------------ audit log
+@app.route("/audit")
+def audit():
+    table = request.args.get("table", "")
+    sql, params = "SELECT * FROM audit_log", ()
+    if table in ("lab_order", "order_test", "payment"):
+        sql, params = sql + " WHERE table_name=%s", (table,)
+    rows = query(sql + " ORDER BY audit_id DESC LIMIT 200", params)
+    return render_template("audit.html", rows=rows, table=table)
+
+
+# ------------------------------------------------------------------ transaction demo
+def run_transaction_demo(patient_id, test_id, amount, on_error):
+    """Order + payment inside one transaction. Returns (log, rows before, rows after)."""
+    log = []
+    conn = get_conn()
+    cur = conn.cursor(dictionary=True)
+
+    def run(sql, params=()):
+        cur.execute(sql, params)
+        shown = sql
+        for p in params:
+            shown = shown.replace("%s", repr(str(p)), 1)
+        log.append(("ok", shown))
+        return cur.lastrowid
+
+    def counts():
+        cur.execute("""SELECT (SELECT COUNT(*) FROM lab_order) AS orders,
+                              (SELECT COUNT(*) FROM order_test) AS tests,
+                              (SELECT COUNT(*) FROM payment) AS payments""")
+        return cur.fetchone()
+
+    try:
+        before = counts()
+        conn.commit()
+        run("START TRANSACTION")
+        order_id = run("INSERT INTO lab_order (patient_id) VALUES (%s)", (patient_id,))
+        run("INSERT INTO order_test (order_id, test_id) VALUES (%s, %s)", (order_id, test_id))
+        run("SAVEPOINT order_saved")
+        try:
+            run("INSERT INTO payment (order_id, amount, mode) VALUES (%s, %s, 'CASH')", (order_id, amount))
+            run("COMMIT")
+        except mysql.connector.Error as e:
+            log.append(("error", db_error_message(e)))
+            if on_error == "savepoint":
+                run("ROLLBACK TO SAVEPOINT order_saved")
+                run("COMMIT")
+            else:
+                run("ROLLBACK")
+        after = counts()
+        return log, before, after
+    except mysql.connector.Error as e:
+        conn.rollback()
+        log.append(("error", db_error_message(e)))
+        log.append(("ok", "ROLLBACK"))
+        return log, None, None
+    finally:
+        conn.close()
+
+
+@app.route("/transactions", methods=["GET", "POST"])
+def transaction_demo():
+    result = None
+    if request.method == "POST":
+        f = request.form
+        amount = to_decimal(f.get("amount"))
+        if amount is None:
+            flash("Enter a payment amount.", "warning")
+        else:
+            result = run_transaction_demo(f["patient_id"], f["test_id"], amount, f.get("on_error"))
+    return render_template(
+        "transactions.html", result=result, form=request.form,
+        patients=query("SELECT patient_id, name FROM patient ORDER BY name"),
+        tests=query("SELECT test_id, name, price FROM test ORDER BY name"),
+    )
+
+
+# ------------------------------------------------------------------ live SQL (admin)
+@app.route("/sql-live")
+def sql_live():
+    triggers = {}
+    for t in query("""SELECT TRIGGER_NAME AS name, EVENT_MANIPULATION AS event, EVENT_OBJECT_TABLE AS tbl
+                      FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()
+                      ORDER BY ACTION_TIMING = 'AFTER', ACTION_ORDER"""):
+        triggers.setdefault(f"{t['event']} {t['tbl']}", []).append(t["name"])
+    return render_template("sql_live.html", triggers=triggers)
+
+
+@app.route("/sql-live/data")
+def sql_live_data():
+    return jsonify(sqllog.since(request.args.get("after", 0, type=int)))
 
 
 # ------------------------------------------------------------------ analytics

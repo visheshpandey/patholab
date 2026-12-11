@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report verification · PathoLab</title>
+  <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width:720px">
+{% if rows %}
+  {% set h = rows[0] %}
+  <div class="alert alert-success"><b>Verified.</b> This report is on record at PathoLab Diagnostics.</div>
+  <div class="bg-white border rounded-3 p-3">
+    <div class="fw-semibold">{{ h.patient_name }}</div>
+    <div class="text-muted small mb-3">Order #{{ h.order_id }} · {{ h.order_date.strftime('%d %b %Y') }} · {{ h.order_status }}</div>
+    <table class="table table-sm">
+      <thead><tr><th>Test</th><th>Result</th><th>Normal range</th><th>Flag</th></tr></thead>
+      <tbody>{% for r in rows %}
+        <tr><td>{{ r.test_name }}</td><td>{{ r.result_value if r.result_value is not none else 'Pending' }} {{ r.unit }}</td>
+          <td>{{ r.normal_range }}</td><td>{{ r.flag or '' }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="alert alert-danger"><b>Not verified.</b> No report matches this code.</div>
+{% endif %}
+</div>
+</body>
+</html>
