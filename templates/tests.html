@@ -2,7 +2,16 @@
 {% block title %}Test catalog{% endblock %}
 {% block content %}
 <h1 class="page">Test catalog</h1>
-<div class="sub">The normal range drives the LOW / NORMAL / HIGH flag trigger. Price changes don't affect existing bills (price-lock trigger).</div>
+<div class="sub">{% if show_sql %}The normal range drives the LOW / NORMAL / HIGH flag trigger. Price changes don't affect existing bills (price-lock trigger).{% else %}Results outside the normal range are marked LOW or HIGH. Price changes don't affect existing bills.{% endif %}</div>
+
+<form method="get" class="d-flex gap-2 align-items-center mb-3">
+  <div class="input-group" style="max-width:420px">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Test name, code or category" aria-label="Search tests">
+    <button class="btn btn-brand"><i class="bi bi-search"></i> Search</button>
+  </div>
+  {% if q %}<a class="btn btn-outline-secondary" href="{{ url_for('tests') }}">Show all</a>
+  <span class="small text-muted">{{ rows|length }} found</span>{% endif %}
+</form>
 
 <div class="card mb-3">
   <div class="table-responsive">
@@ -21,6 +30,8 @@
           </form>
         </td>
       </tr>
+    {% else %}
+      <tr><td colspan="8" class="text-center text-muted py-4">No test matches your search.</td></tr>
     {% endfor %}
     </tbody>
   </table>

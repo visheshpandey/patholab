@@ -1,14 +1,108 @@
-{% extends "base.html" %}
-{% block title %}Sign in{% endblock %}
-{% block content %}
-<div class="card mt-5" style="max-width:360px">
-  <div class="card-body">
-    <h1 class="page mb-3">Sign in</h1>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · PathoLab</title>
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <style>
+    /* Standalone page (no sidebar). The rack shows the standard tube cap colours
+       for the tests in this lab's catalog. Fonts are local so it works offline. */
+    :root { --brand:#0f766e; --deep:#0b1f1d; --mint:#5eead4; --paper:#fff; --ink:#0f172a; --muted:#546478; --line:#cbd5e1;
+            --display: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color:var(--ink); background:var(--paper);
+           min-height:100vh; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr); }
+
+    .bench { background:var(--deep); color:#fff; padding:40px 48px; display:flex; flex-direction:column; justify-content:space-between; gap:40px; }
+    .brand { font-family:var(--display); font-size:1.5rem; font-weight:700; }
+    .brand span { color:var(--mint); }
+    .bench h2 { font-family:var(--display); font-weight:600; font-stretch:condensed; font-size:clamp(2rem, 3.6vw, 3.1rem); line-height:1.08; max-width:18ch; margin-bottom:12px; text-wrap:balance; }
+    .bench p { color:#a7ccc6; max-width:46ch; line-height:1.55; }
+
+    .rack { list-style:none; display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; max-width:520px; }
+    .rack li { text-align:center; display:flex; flex-direction:column; align-items:center; }
+    .slot { height:190px; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:10px solid #24544e; }
+    .tube { width:42px; display:flex; flex-direction:column; align-items:center; }
+    .cap { width:50px; height:30px; border-radius:6px 6px 3px 3px; background:var(--cap);
+           background-image:repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px); }
+    .glass { width:42px; height:140px; border:2px solid #7fb3ac; border-top:0; border-radius:0 0 21px 21px; position:relative; overflow:hidden; background:rgba(255,255,255,.05); }
+    .fill { position:absolute; left:0; right:0; bottom:0; height:var(--level); background:var(--liquid); transform-origin:bottom; animation:fill 1.1s cubic-bezier(.3,.7,.2,1) both; }
+    .cup .cap { width:74px; height:20px; }
+    .cup .glass { width:66px; height:84px; border-radius:0 0 12px 12px; }
+    .rack b { font-weight:600; font-size:.92rem; margin-top:14px; }
+    .rack small { color:#a7ccc6; font-size:.8rem; line-height:1.4; margin-top:3px; }
+    @keyframes fill { from { transform:scaleY(0); } }
+
+    .desk { display:flex; align-items:center; justify-content:center; padding:40px 32px; }
+    form { width:100%; max-width:340px; }
+    h1 { font-family:var(--display); font-weight:600; font-size:2rem; margin-bottom:6px; }
+    .hint { color:var(--muted); margin-bottom:28px; }
+    label { display:block; font-weight:600; font-size:.9rem; margin-bottom:6px; }
+    input { width:100%; font:inherit; color:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:8px; background:#fff; margin-bottom:18px; }
+    input:focus-visible { outline:3px solid rgba(15,118,110,.3); outline-offset:0; border-color:var(--brand); }
+    .pw { position:relative; }
+    .pw input { padding-right:48px; }
+    .pw button { position:absolute; right:4px; top:4px; width:40px; height:40px; border:0; background:none; color:var(--muted); cursor:pointer; font-size:1.1rem; border-radius:6px; }
+    .submit { width:100%; font:inherit; font-weight:600; padding:13px; border:0; border-radius:8px; background:var(--brand); color:#fff; cursor:pointer; margin-top:6px; }
+    .submit:hover { background:#115e59; }
+    button:focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+    .msg { padding:11px 14px; border-radius:8px; margin-bottom:20px; font-size:.92rem; background:#fee2e2; color:#991b1b; display:flex; gap:10px; }
+
+    @media (max-width: 860px) {
+      body { display:flex; flex-direction:column; }
+      .bench { padding:22px 24px; gap:0; }
+      .bench .pitch, .rack { display:none; }
+      .desk { flex:1; align-items:flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) { .fill { animation:none; } }
+  </style>
+</head>
+<body>
+  <aside class="bench">
+    <div class="brand">Patho<span>Lab</span></div>
+    <div class="pitch">
+      <h2>Every sample, from order to report</h2>
+      <p>Register patients, record results and print verified reports.</p>
+    </div>
+    <ul class="rack" aria-label="Sample containers for the tests this lab runs">
+      <li><div class="slot" aria-hidden="true"><div class="tube"><div class="cap" style="--cap:#a78bfa"></div><div class="glass"><div class="fill" style="--level:62%; --liquid:#9f1d2f"></div></div></div></div>
+        <b>Lavender</b><small>Blood counts, HbA1c</small></li>
+      <li><div class="slot" aria-hidden="true"><div class="tube"><div class="cap" style="--cap:#9ca3af"></div><div class="glass"><div class="fill" style="--level:48%; --liquid:#a8283a"></div></div></div></div>
+        <b>Grey</b><small>Blood sugar</small></li>
+      <li><div class="slot" aria-hidden="true"><div class="tube"><div class="cap" style="--cap:#e0a526"></div><div class="glass"><div class="fill" style="--level:70%; --liquid:#d9a441"></div></div></div></div>
+        <b>Gold</b><small>Lipids, kidney, thyroid, vitamin&nbsp;D</small></li>
+      <li><div class="slot" aria-hidden="true"><div class="tube cup"><div class="cap" style="--cap:#facc15"></div><div class="glass"><div class="fill" style="--level:55%; --liquid:#e9d66b"></div></div></div></div>
+        <b>Urine cup</b><small>Urine pH</small></li>
+    </ul>
+  </aside>
+
+  <main class="desk">
     <form method="post">
-      <label class="form-label">Username</label><input name="username" class="form-control mb-3" required autofocus>
-      <label class="form-label">Password</label><input name="password" type="password" class="form-control mb-3" required>
-      <button class="btn btn-brand w-100">Sign in</button>
+      <h1>Sign in</h1>
+      <p class="hint">Use your lab staff account.</p>
+      {% for cat, m in get_flashed_messages(with_categories=true) %}
+        <div class="msg" role="alert"><i class="bi bi-exclamation-circle"></i><span>{{ m }}</span></div>
+      {% endfor %}
+      <label for="username">Username</label>
+      <input id="username" name="username" value="{{ request.form.get('username', '') }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {{ 'autofocus' if not request.form.get('username') }}>
+      <label for="password">Password</label>
+      <div class="pw">
+        <input id="password" name="password" type="password" autocomplete="current-password" required {{ 'autofocus' if request.form.get('username') }}>
+        <button type="button" id="peek" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button>
+      </div>
+      <button class="submit">Sign in</button>
     </form>
-  </div>
-</div>
-{% endblock %}
+  </main>
+
+  <script>
+    const peek = document.getElementById('peek'), pw = document.getElementById('password');
+    peek.addEventListener('click', () => {
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      peek.setAttribute('aria-pressed', show);
+      peek.firstElementChild.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+  </script>
+</body>
+</html>

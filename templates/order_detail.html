@@ -15,7 +15,7 @@
   <div class="col-xl-8">
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center">
-        Enter results <span class="db-note"><i class="bi bi-lightning-charge"></i> trg_ot_flag · trg_ot_autocomplete</span>
+        Enter results {% if show_sql %}<span class="db-note"><i class="bi bi-lightning-charge"></i> trg_ot_flag · trg_ot_autocomplete</span>{% endif %}
       </div>
       <form method="post" action="{{ url_for('order_results', oid=o.order_id) }}">
       <fieldset {{ 'disabled' if not can('order_results') }}>
@@ -56,7 +56,7 @@
         <div class="d-flex justify-content-between fw-semibold"><span>Net amount</span><span>{{ o.net_amount|inr }}</span></div>
         <div class="d-flex justify-content-between"><span class="text-muted">Paid</span><span>{{ o.paid|inr }}</span></div>
         <div class="d-flex justify-content-between fs-5 fw-bold mt-1"><span>Due</span><span>{{ due|inr }}</span></div>
-        <div class="small text-muted mt-1">Due from <code>fn_order_due({{ o.order_id }})</code></div>
+        {% if show_sql %}<div class="small text-muted mt-1">Due from <code>fn_order_due({{ o.order_id }})</code></div>{% endif %}
         {% if can('order_discount') %}
         <form method="post" action="{{ url_for('order_discount', oid=o.order_id) }}" class="input-group input-group-sm mt-3">
           <span class="input-group-text">Discount ₹</span>
@@ -69,7 +69,7 @@
 
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center">
-        Payments <span class="db-note"><i class="bi bi-shield-check"></i> trg_pay_no_overpay</span>
+        Payments {% if show_sql %}<span class="db-note"><i class="bi bi-shield-check"></i> trg_pay_no_overpay</span>{% endif %}
       </div>
       <ul class="list-group list-group-flush">
         {% for p in payments %}

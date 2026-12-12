@@ -37,7 +37,7 @@ FROM doctor d
 LEFT JOIN lab_order  o  ON o.doctor_id = d.doctor_id
 LEFT JOIN order_test ot ON ot.order_id = o.order_id
 GROUP BY d.doctor_id, d.name, d.specialization
-ORDER BY tests_referred DESC;""",
+ORDER BY tests_referred DESC, d.doctor_id;""",
     },
     {
         "key": "pending_reports",
@@ -51,7 +51,7 @@ JOIN patient    p  ON p.patient_id = o.patient_id
 JOIN order_test ot ON ot.order_id  = o.order_id
 WHERE o.status = 'PENDING'
 GROUP BY o.order_id, p.name, p.phone, o.order_date
-ORDER BY age_hours DESC;""",
+ORDER BY age_hours DESC, o.order_id;""",
     },
     {
         "key": "unpaid_bills",
@@ -60,7 +60,7 @@ ORDER BY age_hours DESC;""",
        payment_state, DATE(order_date) AS order_day
 FROM v_order_summary
 WHERE due > 0
-ORDER BY due DESC;""",
+ORDER BY due DESC, order_id;""",
     },
 ]
 

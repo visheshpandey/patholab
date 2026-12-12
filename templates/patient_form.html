@@ -2,7 +2,7 @@
 {% block title %}{{ 'New patient' if mode == 'new' else 'Edit patient' }}{% endblock %}
 {% block content %}
 <h1 class="page">{{ 'Register patient' if mode == 'new' else 'Edit patient' }}</h1>
-<div class="sub">Phone must be unique (UNIQUE constraint) and at least 10 digits (CHECK constraint).</div>
+<div class="sub">{% if show_sql %}Phone must be unique (UNIQUE constraint) and at least 10 digits (CHECK constraint).{% else %}Each patient needs their own phone number, with at least 10 digits.{% endif %}</div>
 
 <div class="card" style="max-width:720px">
   <div class="card-body">

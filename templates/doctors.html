@@ -2,7 +2,16 @@
 {% block title %}Doctors{% endblock %}
 {% block content %}
 <h1 class="page">Referring doctors</h1>
-<div class="sub">A doctor linked to any order cannot be deleted (FOREIGN KEY ... ON DELETE RESTRICT).</div>
+<div class="sub">{% if show_sql %}A doctor linked to any order cannot be deleted (FOREIGN KEY ... ON DELETE RESTRICT).{% else %}A doctor who has referred an order cannot be deleted.{% endif %}</div>
+
+<form method="get" class="d-flex gap-2 align-items-center mb-3">
+  <div class="input-group" style="max-width:420px">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Name, specialization, phone or clinic" aria-label="Search doctors">
+    <button class="btn btn-brand"><i class="bi bi-search"></i> Search</button>
+  </div>
+  {% if q %}<a class="btn btn-outline-secondary" href="{{ url_for('doctors') }}">Show all</a>
+  <span class="small text-muted">{{ rows|length }} found</span>{% endif %}
+</form>
 
 <div class="row g-3">
   <div class="col-xl-8">
@@ -21,6 +30,8 @@
               </form>
             </td>
           </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">{{ 'No doctor matches your search.' if q else 'No doctors yet.' }}</td></tr>
         {% endfor %}
         </tbody>
       </table>

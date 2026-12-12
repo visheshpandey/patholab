@@ -18,6 +18,8 @@ def main():
     else:
         print("Upgrading database to Phase 2 (your data is kept) ...")
         run_file(cur, SQL_DIR / "05_phase2.sql")
+    # 1061 = an index with this name already exists
+    run_file(cur, SQL_DIR / "06_indexes.sql", ignore=(1061,))
     conn.close()
 
 

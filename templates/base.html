@@ -58,10 +58,10 @@
   <a href="{{ url_for('orders') }}" class="{{ 'active' if ep.startswith('order') and ep!='order_new' }}"><i class="bi bi-clipboard2-pulse"></i> Orders</a>
   {% if can('doctors') %}<a href="{{ url_for('doctors') }}" class="{{ 'active' if ep.startswith('doctor') }}"><i class="bi bi-person-badge"></i> Doctors</a>{% endif %}
   {% if can('tests') %}<a href="{{ url_for('tests') }}" class="{{ 'active' if ep.startswith('test') or ep.startswith('range') }}"><i class="bi bi-eyedropper"></i> Test catalog</a>{% endif %}
-  {% if can('analytics') %}<a href="{{ url_for('analytics') }}" class="{{ 'active' if ep=='analytics' }}"><i class="bi bi-bar-chart"></i> Analytics &amp; SQL</a>{% endif %}
+  {% if can('analytics') %}<a href="{{ url_for('analytics') }}" class="{{ 'active' if ep=='analytics' }}"><i class="bi bi-bar-chart"></i> {{ 'Analytics &amp; SQL'|safe if show_sql else 'Reports' }}</a>{% endif %}
   {% if can('audit') %}<a href="{{ url_for('audit') }}" class="{{ 'active' if ep=='audit' }}"><i class="bi bi-clock-history"></i> Audit log</a>{% endif %}
-  {% if can('sql_live') %}<a href="{{ url_for('sql_live') }}" target="patholab_sql" class="{{ 'active' if ep=='sql_live' }}"><i class="bi bi-terminal"></i> Live SQL</a>{% endif %}
-  {% if can('transaction_demo') %}<a href="{{ url_for('transaction_demo') }}" class="{{ 'active' if ep=='transaction_demo' }}"><i class="bi bi-arrow-repeat"></i> Transactions</a>{% endif %}
+  {% if show_sql and can('sql_live') %}<a href="{{ url_for('sql_live') }}" target="patholab_sql" class="{{ 'active' if ep=='sql_live' }}"><i class="bi bi-terminal"></i> Live SQL</a>{% endif %}
+  {% if show_sql and can('transaction_demo') %}<a href="{{ url_for('transaction_demo') }}" class="{{ 'active' if ep=='transaction_demo' }}"><i class="bi bi-arrow-repeat"></i> Transactions</a>{% endif %}
   {% if session.user_id %}
   <div class="border-top border-secondary mt-3 pt-3 small" style="color:#b6d7d2">
     <div class="px-2"><div class="fw-semibold text-white">{{ session.full_name }}</div><div>{{ session.role|title }}</div></div>

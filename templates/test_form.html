@@ -2,7 +2,7 @@
 {% block title %}Edit test{% endblock %}
 {% block content %}
 <h1 class="page">Edit test · {{ t.code }}</h1>
-<div class="sub">CHECK constraints: price &gt; 0 and normal_min ≤ normal_max.</div>
+<div class="sub">{% if show_sql %}CHECK constraints: price &gt; 0 and normal_min ≤ normal_max.{% else %}Price must be above 0, and the minimum cannot be higher than the maximum.{% endif %}</div>
 <div class="card" style="max-width:720px">
   <div class="card-body">
   <form method="post">

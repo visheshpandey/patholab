@@ -1,6 +1,6 @@
 """Build the PathoLab database from scratch.
 
-Runs sql/01..05 in order (understands the DELIMITER command used for
+Runs sql/01..06 in order (understands the DELIMITER command used for
 triggers and routines, just like the mysql client / Workbench).
 
     python init_db.py            # ERASES the database, then rebuilds it with demo data
@@ -10,10 +10,12 @@ import re
 import sys
 from pathlib import Path
 
+import mysql.connector
+
 from db import get_conn
 
 SQL_DIR = Path(__file__).parent / "sql"
-FILES = ["01_schema.sql", "02_triggers.sql", "03_views_routines.sql", "04_seed.sql", "05_phase2.sql"]
+FILES = ["01_schema.sql", "02_triggers.sql", "03_views_routines.sql", "04_seed.sql", "05_phase2.sql", "06_indexes.sql"]
 
 
 def split_statements(text):
@@ -42,12 +44,17 @@ def split_statements(text):
     return statements
 
 
-def run_file(cur, path):
+def run_file(cur, path, ignore=()):
+    """Run a script. Errors whose number is in `ignore` are skipped."""
     stmts = split_statements(path.read_text(encoding="utf-8"))
     for stmt in stmts:
-        cur.execute(stmt)
-        if cur.with_rows:
-            cur.fetchall()
+        try:
+            cur.execute(stmt)
+            if cur.with_rows:
+                cur.fetchall()
+        except mysql.connector.Error as e:
+            if e.errno not in ignore:
+                raise
     print(f"  ok  {path.name}  ({len(stmts)} statements)")
 
 

@@ -2,7 +2,7 @@
 {% block title %}New order{% endblock %}
 {% block content %}
 <h1 class="page">New order</h1>
-<div class="sub">Pick the patient and tests. The app only inserts rows: the <b>trg_ot_price_lock</b> and <b>trg_ot_bill_add</b> triggers compute the bill.</div>
+<div class="sub">Pick the patient and tests. {% if show_sql %}The app only inserts rows: the <b>trg_ot_price_lock</b> and <b>trg_ot_bill_add</b> triggers compute the bill.{% endif %}</div>
 
 <form method="post">
 <div class="row g-3">
@@ -66,7 +66,7 @@
           <select name="mode" class="form-select">{% for m in ['CASH','UPI','CARD'] %}<option>{{ m }}</option>{% endfor %}</select>
         </div>
         <button class="btn btn-brand w-100 py-2"><i class="bi bi-check2"></i> Create order</button>
-        <div class="small text-muted mt-2">The final bill is calculated by MySQL triggers, not by this page. The discount must not exceed the total (CHECK constraint).</div>
+        <div class="small text-muted mt-2">{% if show_sql %}The final bill is calculated by MySQL triggers, not by this page. The discount must not exceed the total (CHECK constraint).{% else %}The discount cannot be more than the total.{% endif %}</div>
       </div>
     </div>
   </div>

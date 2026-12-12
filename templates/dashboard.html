@@ -2,7 +2,7 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1 class="page">Dashboard</h1>
-<div class="sub">Today at the lab. Every number below comes straight from SQL.</div>
+<div class="sub">Today at the lab. {% if show_sql %}Every number below comes straight from SQL.{% endif %}</div>
 
 <div class="row g-3 mb-4">
   {% set cards = [
@@ -52,7 +52,7 @@
   <div class="col-xl-5">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
-        Last 7 days <span class="db-note"><i class="bi bi-database"></i> CALL sp_daily_revenue()</span>
+        Last 7 days {% if show_sql %}<span class="db-note"><i class="bi bi-database"></i> CALL sp_daily_revenue()</span>{% endif %}
       </div>
       <div class="card-body">
         {% for r in week %}
@@ -76,7 +76,7 @@
   <div class="col-xl-7">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
-        Recent orders <span class="db-note"><i class="bi bi-database"></i> v_order_summary</span>
+        Recent orders {% if show_sql %}<span class="db-note"><i class="bi bi-database"></i> v_order_summary</span>{% endif %}
       </div>
       <div class="table-responsive">
       <table class="table table-hover">

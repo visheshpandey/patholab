@@ -1,29 +1,54 @@
 {% extends "base.html" %}
+{% from "_pager.html" import pager, page_size, keep_scroll %}
 {% block title %}Audit log{% endblock %}
 {% block content %}
 <h1 class="page">Audit log</h1>
-<div class="sub">Written by AFTER INSERT / UPDATE / DELETE triggers on orders, results and payments. Latest 200 rows.</div>
-<form method="get" class="mb-3" style="max-width:260px">
-  <select name="table" class="form-select" onchange="this.form.submit()">
-    <option value="">All tables</option>
+<div class="sub">{% if show_sql %}Written by AFTER INSERT / UPDATE / DELETE triggers on orders, results and payments. Click a column heading to sort.{% else %}Who changed orders, results and payments. Click a column heading to sort.{% endif %}</div>
+<form method="get" class="d-flex gap-2 flex-wrap align-items-center mb-3">
+  <div class="input-group" style="max-width:340px">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Who, row number or value" aria-label="Search the audit log">
+    <button class="btn btn-brand"><i class="bi bi-search"></i> Search</button>
+  </div>
+  <select name="table" class="form-select w-auto" onchange="this.form.submit()" aria-label="Record type">
+    <option value="">All records</option>
     {% for v, label in [('lab_order','Orders'), ('order_test','Results'), ('payment','Payments')] %}
     <option value="{{ v }}" {{ 'selected' if v == table }}>{{ label }}</option>{% endfor %}
   </select>
+  <select name="action" class="form-select w-auto" onchange="this.form.submit()" aria-label="Action">
+    <option value="">All actions</option>
+    {% for v in ['INSERT','UPDATE','DELETE'] %}<option {{ 'selected' if v == action }}>{{ v }}</option>{% endfor %}
+  </select>
+  <label class="small" for="from">From</label><input type="date" id="from" name="from" value="{{ start }}" class="form-control w-auto">
+  <label class="small" for="to">To</label><input type="date" id="to" name="to" value="{{ end }}" class="form-control w-auto">
+  <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="order" value="{{ order }}">
+  {{ page_size(per, limits) }}
+  {% if q or table or action or start or end %}<a class="btn btn-outline-secondary" href="{{ url_for('audit') }}">Show all</a>{% endif %}
+  <span class="small text-muted">{{ pg.total }} found</span>
 </form>
 <div class="card">
   <div class="table-responsive">
   <table class="table table-sm">
-    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Table</th><th>Row</th><th>Old values</th><th>New values</th></tr></thead>
+    <thead><tr>
+      {% set columns = [('when', 'When'), ('who', 'Who'), ('action', 'Action'), ('table', 'Table' if show_sql else 'Record'), ('row', 'Row' if show_sql else 'No.')] %}
+      {% for key, label in columns %}
+      {% set args = request.args.to_dict() %}{% set _ = args.pop('page', none) %}
+      {% set next = 'asc' if sort == key and order == 'desc' else 'desc' %}
+      <th><a class="text-reset text-decoration-none text-nowrap" href="{{ url_for('audit', **dict(args, sort=key, order=next)) }}">{{ label }}
+        <i class="bi {{ ('bi-caret-up-fill' if order == 'asc' else 'bi-caret-down-fill') if sort == key else 'bi-chevron-expand' }}"></i></a></th>
+      {% endfor %}
+      <th>Old values</th><th>New values</th></tr></thead>
     <tbody>
     {% for a in rows %}
       <tr><td class="text-nowrap">{{ a.changed_at.strftime('%d %b, %I:%M:%S %p') }}</td><td class="fw-semibold">{{ a.changed_by }}</td>
-        <td>{{ a.action }}</td><td><code>{{ a.table_name }}</code></td><td>{{ a.row_id }}</td>
+        <td>{{ a.action }}</td><td>{% if show_sql %}<code>{{ a.table_name }}</code>{% else %}{{ {'lab_order':'Order','order_test':'Result','payment':'Payment'}.get(a.table_name, a.table_name) }}{% endif %}</td><td>{{ a.row_id }}</td>
         <td class="small text-muted">{{ a.old_values or '' }}</td><td class="small">{{ a.new_values or '' }}</td></tr>
     {% else %}
-      <tr><td colspan="7" class="text-muted p-3">No changes recorded yet.</td></tr>
+      <tr><td colspan="7" class="text-muted p-3">{{ 'No changes match your search.' if q or table or action or start or end else 'No changes recorded yet.' }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {{ pager(pg) }}
 </div>
+{{ keep_scroll() }}
 {% endblock %}

@@ -1,12 +1,17 @@
 {% extends "base.html" %}
+{% from "_pager.html" import pager, page_size, keep_scroll %}
 {% block title %}Orders{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-start">
-  <div><h1 class="page">Orders</h1><div class="sub">{{ rows|length }} order{{ '' if rows|length == 1 else 's' }} · from view <code>v_order_summary</code></div></div>
+  <div><h1 class="page">Orders</h1><div class="sub">{{ pg.total }} order{{ '' if pg.total == 1 else 's' }}{% if show_sql %} · from view <code>v_order_summary</code>{% endif %}</div></div>
   <a href="{{ url_for('order_new') }}" class="btn btn-brand"><i class="bi bi-plus-lg"></i> New order</a>
 </div>
 
-<form class="d-flex gap-2 mb-3" method="get">
+<form class="d-flex gap-2 flex-wrap align-items-center mb-3" method="get">
+  <div class="input-group" style="max-width:360px">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Patient name, phone or order no." aria-label="Search orders">
+    <button class="btn btn-brand"><i class="bi bi-search"></i> Search</button>
+  </div>
   <select name="status" class="form-select" style="max-width:200px" onchange="this.form.submit()">
     <option value="">All statuses</option>
     {% for s in ['PENDING','COMPLETED'] %}<option {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}
@@ -15,6 +20,7 @@
     <option value="">All payments</option>
     {% for s in ['PAID','PARTIAL','UNPAID'] %}<option {{ 'selected' if s == pay }}>{{ s }}</option>{% endfor %}
   </select>
+  {{ page_size(per, limits) }}
 </form>
 
 <div class="card">
@@ -33,10 +39,12 @@
         <td><span class="badge badge-{{ o.payment_state }}">{{ o.payment_state }}</span></td>
       </tr>
     {% else %}
-      <tr><td colspan="12" class="text-center text-muted py-4">No orders match.</td></tr>
+      <tr><td colspan="12" class="text-center text-muted py-4">No orders match.{% if q or status or pay %} <a href="{{ url_for('orders') }}">Show all orders</a>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {{ pager(pg) }}
 </div>
+{{ keep_scroll() }}
 {% endblock %}

@@ -1,5 +1,6 @@
 """Database helpers - raw SQL via mysql-connector-python (no ORM)."""
 import os
+import re
 from contextlib import contextmanager
 
 import mysql.connector
@@ -9,6 +10,9 @@ from flask import has_request_context, request, session
 import sqllog
 
 load_dotenv()
+
+# SHOW_SQL=1 in .env shows the SQL and database notes in the app (for demo / viva)
+SHOW_SQL = os.getenv("SHOW_SQL", "0") == "1"
 
 DB_CONFIG = {
     "host": os.getenv("DB_HOST", "localhost"),
@@ -97,6 +101,17 @@ def transaction():
 
 def db_error_message(err):
     """Turn a MySQL error into a short, readable message for the UI."""
+    text = _technical_error(err)
+    if SHOW_SQL:
+        return text
+    if getattr(err, "errno", None) == 3819:
+        return "Please check the values entered. One of them is not allowed."
+    # drop the database wording, e.g. "(UNIQUE constraint)"
+    text = re.sub(r" \((?:UNIQUE|FOREIGN KEY)[^)]*\)", "", text)
+    return text.removeprefix("Blocked by trigger: ")
+
+
+def _technical_error(err):
     msg = getattr(err, "msg", str(err))
     errno = getattr(err, "errno", None)
     if errno == 1062:  # duplicate key

@@ -1,0 +1,51 @@
+{# Page links for a long table. p comes from paging.page_info(). #}
+{% macro pager(p) %}
+{% if p and p.total > p.smallest %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-2 border-top no-print">
+  <span class="small text-muted">Showing {{ p.first }}–{{ p.last }} of {{ p.total }}</span>
+  {% if p.pages > 1 %}
+  {% set args = request.args.to_dict() %}
+  <ul class="pagination pagination-sm mb-0">
+    {% for label, n, off in [('First', 1, p.page == 1), ('Previous', p.page - 1, p.page == 1)] %}
+    <li class="page-item {{ 'disabled' if off }}"><a class="page-link" href="{{ url_for(request.endpoint, **dict(args, **{p.param: n})) }}">{{ label }}</a></li>
+    {% endfor %}
+    <li class="page-item disabled"><span class="page-link">Page {{ p.page }} of {{ p.pages }}</span></li>
+    {% for label, n, off in [('Next', p.page + 1, p.page == p.pages), ('Last', p.pages, p.page == p.pages)] %}
+    <li class="page-item {{ 'disabled' if off }}"><a class="page-link" href="{{ url_for(request.endpoint, **dict(args, **{p.param: n})) }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+  <form method="get" class="d-flex align-items-center gap-2 w-100">
+    {% for k, v in args.items() if k != p.param %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <span class="small text-muted text-nowrap">Go to page <output>{{ p.page }}</output></span>
+    <input type="range" class="form-range" name="{{ p.param }}" min="1" max="{{ p.pages }}" value="{{ p.page }}" aria-label="Go to page"
+           oninput="this.previousElementSibling.querySelector('output').value = this.value" onchange="this.form.submit()">
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# "Rows per page" number box; changing it goes back to page 1 #}
+{% macro page_size(per, limits) %}
+<label class="d-flex align-items-center gap-2 mb-0">
+  <span class="text-nowrap">Rows per page</span>
+  <input type="number" name="per" class="form-control" style="width:100px" min="{{ limits.min }}" max="{{ limits.max }}" value="{{ per }}"
+         onchange="this.form.submit()">
+</label>
+{% endmacro %}
+
+{# Paging reloads the page, so remember the scroll position and put it back #}
+{% macro keep_scroll() %}
+<script>
+  (() => {
+    const key = 'scroll:' + location.pathname;
+    const saved = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    // only when we came from this same page (not from the menu of another page)
+    if (saved && document.referrer && new URL(document.referrer).pathname === location.pathname) {
+      window.scrollTo({ top: Number(saved), behavior: 'instant' });
+    }
+    addEventListener('pagehide', () => sessionStorage.setItem(key, scrollY));
+  })();
+</script>
+{% endmacro %}

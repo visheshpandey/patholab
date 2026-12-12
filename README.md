@@ -49,6 +49,10 @@ Then open **http://127.0.0.1:5000**.
 
 **Upgrading an existing database** without losing data: `python migrate.py`
 
+**Showing the SQL:** the app looks like normal lab software by default. For the demo and viva, add `SHOW_SQL=1` to `.env` and restart. That brings back the SQL, the trigger notes, **Live SQL** and **Transactions**.
+
+**Large data:** **Reports** and **Orders** let you type the rows per page (up to 300) and slide to any page (`paging.py`, using `LIMIT` / `OFFSET`), and `sql/06_indexes.sql` adds the matching indexes.
+
 ## Logins
 
 | Username | Password | Role | Can open |
@@ -91,6 +95,7 @@ patholab/
 │   ├── 03_views_routines.sql  2 views, 1 function, 1 stored procedure
 │   ├── 04_seed.sql         demo data (inserted through the triggers)
 │   ├── 05_phase2.sql       login, audit, reference ranges, verification
+│   ├── 06_indexes.sql      indexes for lists and reports
 │   └── patholab_full.sql   all five files in one (for Workbench / phpMyAdmin)
 ├── templates/              Jinja2 pages
 └── static/vendor/          Bootstrap CSS/JS + icons (offline)

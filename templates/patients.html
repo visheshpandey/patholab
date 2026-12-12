@@ -9,8 +9,9 @@
 <form class="mb-3" method="get">
   <div class="input-group" style="max-width:420px">
     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-    <input name="q" value="{{ q }}" class="form-control" placeholder="Search by name or phone">
-    {% if q %}<a href="{{ url_for('patients') }}" class="btn btn-outline-secondary">Clear</a>{% endif %}
+    <input name="q" value="{{ q }}" class="form-control" placeholder="Name, phone, address or ID" aria-label="Search patients">
+    <button class="btn btn-brand">Search</button>
+    {% if q %}<a href="{{ url_for('patients') }}" class="btn btn-outline-secondary">Show all</a>{% endif %}
   </div>
 </form>
 

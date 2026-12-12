@@ -7,7 +7,8 @@ import mysql.connector
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, session, url_for
 
 from auth import init_auth
-from db import call_proc, db_error_message, execute, get_conn, query, transaction
+from db import SHOW_SQL, call_proc, db_error_message, execute, get_conn, query, transaction
+from paging import PER_PAGE, page_info, paginate, rows_per_page
 from pdf_report import build_report_pdf
 import sqllog
 from queries import ANALYTIC_QUERIES, DB_OBJECTS_SQL
@@ -15,6 +16,12 @@ from queries import ANALYTIC_QUERIES, DB_OBJECTS_SQL
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "patholab-dev-key")
 init_auth(app)
+app.jinja_env.globals["show_sql"] = SHOW_SQL
+
+
+def note(text):
+    """Extra database explanation for a message, only when SHOW_SQL=1."""
+    return f" {text}" if SHOW_SQL else ""
 
 
 @app.template_filter("inr")
@@ -77,14 +84,16 @@ def dashboard_charts():
 @app.route("/patients")
 def patients():
     q = request.args.get("q", "").strip()
-    if q:
+    if q:   # name, phone, address, or a short number for the patient ID
+        number = q.lstrip("#")
+        pid = int(number) if number.isdecimal() and len(number) < 6 else 0
         rows = query(
             """SELECT p.*, TIMESTAMPDIFF(YEAR, p.dob, CURDATE()) AS age,
                       (SELECT COUNT(*) FROM lab_order o WHERE o.patient_id = p.patient_id) AS orders
                FROM patient p
-               WHERE p.name LIKE %s OR p.phone LIKE %s
+               WHERE p.name LIKE %s OR p.phone LIKE %s OR p.address LIKE %s OR p.patient_id = %s
                ORDER BY p.name""",
-            (f"%{q}%", f"%{q}%"),
+            (f"%{q}%", f"%{q}%", f"%{q}%", pid),
         )
     else:
         rows = query(
@@ -170,12 +179,19 @@ def doctors():
         except mysql.connector.Error as e:
             flash(db_error_message(e), "danger")
         return redirect(url_for("doctors"))
+    q = request.args.get("q", "").strip()
+    where, params = "", ()
+    if q:   # name, specialization, phone or clinic
+        where = "WHERE d.name LIKE %s OR d.specialization LIKE %s OR d.phone LIKE %s OR d.clinic LIKE %s"
+        params = (f"%{q}%",) * 4
     rows = query(
-        """SELECT d.*, COUNT(o.order_id) AS orders
+        f"""SELECT d.*, COUNT(o.order_id) AS orders
            FROM doctor d LEFT JOIN lab_order o ON o.doctor_id = d.doctor_id
-           GROUP BY d.doctor_id ORDER BY d.name"""
+           {where}
+           GROUP BY d.doctor_id ORDER BY d.name""",
+        params,
     )
-    return render_template("doctors.html", rows=rows)
+    return render_template("doctors.html", rows=rows, q=q)
 
 
 @app.route("/doctors/<int:did>/delete", methods=["POST"])
@@ -213,12 +229,19 @@ def tests():
         except mysql.connector.Error as e:
             flash(db_error_message(e), "danger")
         return redirect(url_for("tests"))
+    q = request.args.get("q", "").strip()
+    where, params = "", ()
+    if q:   # test name, code or category
+        where = "WHERE t.name LIKE %s OR t.code LIKE %s OR t.category LIKE %s"
+        params = (f"%{q}%",) * 3
     rows = query(
-        """SELECT t.*, COUNT(ot.order_test_id) AS booked
+        f"""SELECT t.*, COUNT(ot.order_test_id) AS booked
            FROM test t LEFT JOIN order_test ot ON ot.test_id = t.test_id
-           GROUP BY t.test_id ORDER BY t.category, t.name"""
+           {where}
+           GROUP BY t.test_id ORDER BY t.category, t.name""",
+        params,
     )
-    return render_template("tests.html", rows=rows, sample_types=SAMPLE_TYPES)
+    return render_template("tests.html", rows=rows, q=q, sample_types=SAMPLE_TYPES)
 
 
 @app.route("/tests/<int:tid>/edit", methods=["GET", "POST"])
@@ -231,7 +254,7 @@ def test_edit(tid):
                    WHERE test_id=%s""",
                 _test_form_values() + (tid,),
             )
-            flash("Test updated. Existing bills keep their old price (price-lock trigger).", "success")
+            flash("Test updated. Existing bills keep their old price." + note("(price-lock trigger)"), "success")
             return redirect(url_for("tests"))
         except mysql.connector.Error as e:
             flash(db_error_message(e), "danger")
@@ -255,16 +278,25 @@ def test_delete(tid):
 def orders():
     status = request.args.get("status", "")
     pay = request.args.get("pay", "")
+    q = request.args.get("q", "").strip()
     sql = "SELECT * FROM v_order_summary WHERE 1=1"
     params = []
+    number = q.lstrip("#")
+    if number.isdecimal() and len(number) < 6:   # a short number is an order number
+        sql += " AND order_id = %s"
+        params.append(int(number))
+    elif q:                                      # otherwise part of a name or phone
+        sql += " AND (patient_name LIKE %s OR phone LIKE %s)"
+        params += [f"%{q}%", f"%{q}%"]
     if status in ("PENDING", "COMPLETED"):
         sql += " AND status=%s"
         params.append(status)
     if pay in ("PAID", "PARTIAL", "UNPAID"):
         sql += " AND payment_state=%s"
         params.append(pay)
-    sql += " ORDER BY order_date DESC"
-    return render_template("orders.html", rows=query(sql, params), status=status, pay=pay)
+    sql += " ORDER BY order_date DESC, order_id DESC"
+    rows, pg = paginate(sql, params)
+    return render_template("orders.html", rows=rows, pg=pg, per=rows_per_page(), limits=PER_PAGE, status=status, pay=pay, q=q)
 
 
 @app.route("/orders/new", methods=["GET", "POST"])
@@ -293,10 +325,10 @@ def order_new():
                 if paid_now is not None:
                     cur.execute("INSERT INTO payment (order_id, amount, mode) VALUES (%s, %s, %s)",
                                 (order_id, paid_now, f.get("mode", "CASH")))
-            flash(f"Order #{order_id} created. Bill was calculated by the database triggers.", "success")
+            flash(f"Order #{order_id} created." + note("Bill was calculated by the database triggers."), "success")
             return redirect(url_for("order_detail", oid=order_id))
         except mysql.connector.Error as e:
-            flash(db_error_message(e) + " Nothing was saved: the whole order was rolled back.", "danger")
+            flash(db_error_message(e) + " Nothing was saved." + note("The whole order was rolled back."), "danger")
             return redirect(url_for("order_new", patient_id=patient_id))
 
     patients_ = query("SELECT patient_id, name, phone FROM patient ORDER BY name")
@@ -344,9 +376,9 @@ def order_results(oid):
                 "UPDATE order_test SET result_value=%s WHERE order_test_id=%s AND order_id=%s", updates
             )
         st = query("SELECT status FROM lab_order WHERE order_id=%s", (oid,), one=True)["status"]
-        msg = "Results saved. Flags were set by trigger."
+        msg = "Results saved." + note("Flags were set by trigger.")
         if st == "COMPLETED":
-            msg += " All results entered, so the order is now COMPLETED (auto-complete trigger)."
+            msg += " All results entered, so the order is now COMPLETED." + note("(auto-complete trigger)")
         flash(msg, "success")
     except mysql.connector.Error as e:
         flash(db_error_message(e), "danger")
@@ -373,7 +405,7 @@ def order_discount(oid):
     try:
         execute("UPDATE lab_order SET discount=%s WHERE order_id=%s",
                 (to_decimal(request.form.get("discount"), Decimal("0")), oid))
-        flash("Discount updated. Net amount recalculated (generated column).", "success")
+        flash("Discount updated." + note("Net amount recalculated (generated column)."), "success")
     except mysql.connector.Error as e:
         flash(db_error_message(e), "danger")
     return redirect(url_for("order_detail", oid=oid))
@@ -440,14 +472,51 @@ def verify(code):
 
 
 # ------------------------------------------------------------------ audit log
+# column heading -> what to sort by (only these can reach ORDER BY)
+AUDIT_SORTS = {"when": "audit_id", "who": "changed_by", "action": "action", "table": "table_name", "row": "row_id"}
+
+
 @app.route("/audit")
 def audit():
     table = request.args.get("table", "")
-    sql, params = "SELECT * FROM audit_log", ()
+    action = request.args.get("action", "")
+    q = request.args.get("q", "").strip()
+    start, end = date_arg("from"), date_arg("to")
+    if start and end and start > end:
+        start, end = end, start
+    sort = request.args.get("sort", "when")
+    sort = sort if sort in AUDIT_SORTS else "when"
+    order = "asc" if request.args.get("order") == "asc" else "desc"
+
+    conditions, params = [], []
     if table in ("lab_order", "order_test", "payment"):
-        sql, params = sql + " WHERE table_name=%s", (table,)
-    rows = query(sql + " ORDER BY audit_id DESC LIMIT 200", params)
-    return render_template("audit.html", rows=rows, table=table)
+        conditions.append("table_name = %s")
+        params.append(table)
+    if action in ("INSERT", "UPDATE", "DELETE"):
+        conditions.append("action = %s")
+        params.append(action)
+    number = q.lstrip("#")
+    if number.isdecimal() and len(number) < 9:   # a number is a row (order / result / payment) number
+        conditions.append("row_id = %s")
+        params.append(int(number))
+    elif q:                                      # text: who did it, or a value such as UPI or PENDING
+        conditions.append("(changed_by LIKE %s OR LOWER(CAST(old_values AS CHAR)) LIKE LOWER(%s)"
+                          " OR LOWER(CAST(new_values AS CHAR)) LIKE LOWER(%s))")
+        params += [f"%{q}%"] * 3
+    if start:
+        conditions.append("changed_at >= %s")
+        params.append(start)
+    if end:
+        conditions.append("changed_at < DATE_ADD(%s, INTERVAL 1 DAY)")
+        params.append(end)
+
+    sql = "SELECT * FROM audit_log"
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    sql += f" ORDER BY {AUDIT_SORTS[sort]} {order}, audit_id DESC"
+    rows, pg = paginate(sql, params)
+    return render_template("audit.html", rows=rows, pg=pg, per=rows_per_page(), limits=PER_PAGE, table=table,
+                           action=action, q=q, start=start, end=end, sort=sort, order=order)
 
 
 # ------------------------------------------------------------------ transaction demo
@@ -533,20 +602,52 @@ def sql_live_data():
 
 
 # ------------------------------------------------------------------ analytics
+def date_arg(name):
+    """A date from the address bar as YYYY-MM-DD, or "" if missing or not a date."""
+    try:
+        return date.fromisoformat(request.args.get(name, "")).isoformat()
+    except ValueError:
+        return ""
+
+
+def filter_revenue_by_date(sql, start, end):
+    """Add a date range to the revenue-per-day query (uses the index on paid_at)."""
+    conditions, params = [], []
+    if start:
+        conditions.append("paid_at >= %s")
+        params.append(start)
+    if end:     # everything before the next midnight, so the end day is included
+        conditions.append("paid_at < DATE_ADD(%s, INTERVAL 1 DAY)")
+        params.append(end)
+    if conditions:
+        sql = sql.replace("GROUP BY", "WHERE " + " AND ".join(conditions) + "\nGROUP BY", 1)
+    return sql, params
+
+
 @app.route("/analytics")
 def analytics():
     results = []
+    pay_from, pay_to = date_arg("pay_from"), date_arg("pay_to")
+    if pay_from and pay_to and pay_from > pay_to:
+        pay_from, pay_to = pay_to, pay_from
     for q in ANALYTIC_QUERIES:
-        rows = query(q["sql"])
-        results.append({**q, "rows": rows, "cols": list(rows[0].keys()) if rows else []})
+        sql, params = q["sql"], ()
+        if q["key"] == "revenue_per_day":
+            sql, params = filter_revenue_by_date(sql, pay_from, pay_to)
+        rows, pg = paginate(sql, params, param="p_" + q["key"])
+        results.append({**q, "pg": pg, "rows": rows, "cols": list(rows[0].keys()) if rows else []})
 
     d_to = request.args.get("to") or date.today().isoformat()
     d_from = request.args.get("from") or (date.today() - timedelta(days=6)).isoformat()
     proc_rows = call_proc("sp_daily_revenue", (d_from, d_to))
+    # a procedure returns all its rows, so this one is cut into pages here
+    proc_pg = page_info("p_daily", len(proc_rows))
+    proc_rows = proc_rows[proc_pg["offset"]:proc_pg["offset"] + proc_pg["per"]]
     objects = query(DB_OBJECTS_SQL)
     return render_template(
         "analytics.html", results=results, proc_rows=proc_rows,
         d_from=d_from, d_to=d_to, objects=objects,
+        proc_pg=proc_pg, per=rows_per_page(), limits=PER_PAGE, pay_from=pay_from, pay_to=pay_to,
     )
 
 
